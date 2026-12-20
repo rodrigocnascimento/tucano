@@ -204,11 +204,54 @@ export function npmPrefix(home = homedir(), env: NodeJS.ProcessEnv = process.env
   return prefix && isAbsolute(prefix) ? prefix : undefined
 }
 
+const isNodeVersion = (v: string): boolean => /^v?\d+\.\d+\.\d+$/.test(v)
+const newestNodeVersion = (a: string, b: string): number => {
+  const x = a.replace(/^v/, '').split('.').map(Number)
+  const y = b.replace(/^v/, '').split('.').map(Number)
+  for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (y[i] ?? 0) - (x[i] ?? 0)
+  return 0
+}
+
+// The node folder fnm uses: its default alias (a junction to the version's installation folder on
+// Windows) when it points to a Node, else the newest version installed.
+function fnmInstallDir(root: string, exists: (p: string) => boolean, list: (p: string) => string[]): string | undefined {
+  const alias = join(root, 'aliases', 'default')
+  if (exists(join(alias, 'node.exe'))) return alias
+  let versions: string[] = []
+  try {
+    versions = list(join(root, 'node-versions'))
+  } catch {
+    return undefined
+  }
+  for (const version of versions.filter(isNodeVersion).sort(newestNodeVersion)) {
+    const dir = join(root, 'node-versions', version, 'installation')
+    if (exists(join(dir, 'node.exe'))) return dir
+  }
+  return undefined
+}
+
+// Where Windows version managers put Node and the npm packages installed with it. fnm only adds
+// its folder to a terminal's PATH, so an app opened from Explorer never sees it; the person's
+// own PATH still comes first, and only folders that exist are added.
+function windowsRuntimeDirs(home: string, env: NodeJS.ProcessEnv, exists: (p: string) => boolean, list: (p: string) => string[]): string[] {
+  const appData = env['APPDATA'] || join(home, 'AppData', 'Roaming')
+  const fnm = fnmInstallDir(env['FNM_DIR'] || join(appData, 'fnm'), exists, list)
+  return [fnm].filter((d): d is string => !!d)
+}
+
 // Where the CLIs' own installers put them, even when they didn't manage to add
 // the folder to PATH (Claude Code's native installer on Windows says so and moves
 // on). Each one that exists and isn't on the PATH yet is appended to it.
-export function withInstallDirs(path: string, os: Os = osOf(), home = homedir(), env: NodeJS.ProcessEnv = process.env, exists: (p: string) => boolean = existsSync, read: (p: string) => string | undefined = readText): string {
-  // Windows: npm's global folder (the person's prefix, or %APPDATA%\npm), Cursor's installer (%LOCALAPPDATA%\cursor-agent), and Antigravity's (~/.gemini/bin or %LOCALAPPDATA%\agy\bin).
+export function withInstallDirs(
+  path: string,
+  os: Os = osOf(),
+  home = homedir(),
+  env: NodeJS.ProcessEnv = process.env,
+  exists: (p: string) => boolean = existsSync,
+  read: (p: string) => string | undefined = readText,
+  list: (p: string) => string[] = (p) => readdirSync(p)
+): string {
+  // Windows: npm's global folder (the person's prefix, or %APPDATA%\npm), Cursor's installer (%LOCALAPPDATA%\cursor-agent), Antigravity's (~/.gemini/bin or %LOCALAPPDATA%\agy\bin), and fnm's active Node folder.
   // macOS/Linux: npm's global bin folder when the person gave npm a prefix of their own (ending up in ~/.npmrc), or the usual ~/.npm-global/bin.
   // Grok's installer puts `grok` in ~/.grok/bin and may not add it to PATH.
   const prefix = npmPrefix(home, env, read)
@@ -216,7 +259,14 @@ export function withInstallDirs(path: string, os: Os = osOf(), home = homedir(),
     join(home, '.local', 'bin'),
     join(home, '.grok', 'bin'),
     ...(os === 'windows'
-      ? [prefix, env['APPDATA'] && join(env['APPDATA'], 'npm'), env['LOCALAPPDATA'] && join(env['LOCALAPPDATA'], 'cursor-agent'), env['LOCALAPPDATA'] && join(env['LOCALAPPDATA'], 'agy', 'bin'), join(home, '.gemini', 'bin')]
+      ? [
+          prefix,
+          env['APPDATA'] && join(env['APPDATA'], 'npm'),
+          env['LOCALAPPDATA'] && join(env['LOCALAPPDATA'], 'cursor-agent'),
+          env['LOCALAPPDATA'] && join(env['LOCALAPPDATA'], 'agy', 'bin'),
+          join(home, '.gemini', 'bin'),
+          ...windowsRuntimeDirs(home, env, exists, list)
+        ]
       : [prefix && join(prefix, 'bin'), join(home, '.npm-global', 'bin')])
   ].filter((d): d is string => !!d)
   const have = path.split(delimiter).filter(Boolean)

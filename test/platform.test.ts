@@ -292,6 +292,40 @@ describe('folders the CLIs install into', () => {
     expect(withInstallDirs('/a', 'windows', home, env, (p) => p === agy)).toBe(['/a', agy].join(delimiter))
   })
 
+  it("adds fnm's active Node folder on Windows (the default alias junction)", () => {
+    const fnm = join(env.APPDATA!, 'fnm')
+    const alias = join(fnm, 'aliases', 'default')
+    const exists = (p: string) => p === alias || p === join(alias, 'node.exe')
+    expect(withInstallDirs('/a', 'windows', home, env, exists, () => undefined, () => [])).toBe(['/a', alias].join(delimiter))
+    expect(withInstallDirs('/a', 'mac', home, env, exists, () => undefined, () => [])).toBe('/a')
+  })
+
+  it('uses FNM_DIR when it is set', () => {
+    const root = join(home, 'my-fnm')
+    const alias = join(root, 'aliases', 'default')
+    const exists = (p: string) => p === alias || p === join(alias, 'node.exe')
+    expect(withInstallDirs('/a', 'windows', home, { ...env, FNM_DIR: root }, exists, () => undefined, () => [])).toBe(['/a', alias].join(delimiter))
+  })
+
+  it('adds the newest fnm Node when there is no default alias', () => {
+    const fnm = join(env.APPDATA!, 'fnm')
+    const versionsRoot = join(fnm, 'node-versions')
+    const installation = join(versionsRoot, 'v26.13.1', 'installation')
+    const exists = (p: string) => p === installation || p === join(installation, 'node.exe')
+    const list = (p: string) => {
+      if (p !== versionsRoot) throw new Error('ENOENT')
+      return ['v9.0.0', 'v26.13.1', 'not-a-version']
+    }
+    expect(withInstallDirs('/a', 'windows', home, env, exists, () => undefined, list)).toBe(['/a', installation].join(delimiter))
+  })
+
+  it('ignores an unreadable fnm folder instead of failing detection', () => {
+    const list = () => {
+      throw new Error('EACCES')
+    }
+    expect(withInstallDirs('/a', 'windows', home, env, () => false, () => undefined, list)).toBe('/a')
+  })
+
   it('adds the npm global folder under a user-level prefix on macOS and Linux', () => {
     const npmGlobal = join(home, '.npm-global', 'bin')
     expect(withInstallDirs('/a', 'mac', home, env, (p) => p === npmGlobal)).toBe(['/a', npmGlobal].join(delimiter))
@@ -333,6 +367,9 @@ describe('folders the CLIs install into', () => {
 
   it("doesn't repeat a folder already there, whatever its case or trailing slash on Windows", () => {
     expect(withInstallDirs([local.toUpperCase() + '/'].join(delimiter), 'windows', home, env, (p) => p === local)).toBe(local.toUpperCase() + '/')
+    const fnmAlias = join(env.APPDATA!, 'fnm', 'aliases', 'default')
+    const fnmExists = (p: string) => p === fnmAlias || p === join(fnmAlias, 'node.exe')
+    expect(withInstallDirs(fnmAlias.toUpperCase() + '/', 'windows', home, env, fnmExists, () => undefined, () => [])).toBe(fnmAlias.toUpperCase() + '/')
     expect(withInstallDirs(local, 'mac', home, env, () => true)).toBe([local, join(home, '.grok', 'bin'), join(home, '.npm-global', 'bin')].join(delimiter))
   })
 })
