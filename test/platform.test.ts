@@ -240,6 +240,129 @@ describe('spawning a CLI', () => {
     }
   })
 
+  const withEnv = (next: Record<string, string | undefined>, fn: () => void): void => {
+    const before = Object.fromEntries(Object.keys(next).map((k) => [k, process.env[k]]))
+    for (const [k, v] of Object.entries(next)) {
+      if (v === undefined) delete process.env[k]
+      else process.env[k] = v
+    }
+    try {
+      fn()
+    } finally {
+      for (const [k, v] of Object.entries(before)) {
+        if (v === undefined) delete process.env[k]
+        else process.env[k] = v
+      }
+    }
+  }
+  const writeVoltaShim = (dir: string, name: string, text = '@echo off\r\nvolta run %~n0 %*\r\n'): string => {
+    const shim = join(dir, name)
+    writeFileSync(shim, text)
+    return shim
+  }
+  const voltaEnv = (root: string, path: string): Record<string, string | undefined> => ({
+    PATH: path,
+    ProgramFiles: join(root, 'missing-program-files'),
+    VOLTA_HOME: undefined,
+    LOCALAPPDATA: join(root, 'missing-local-app-data')
+  })
+
+  it.runIf(win)('runs a Volta shim through volta.exe with the shim name and arguments intact', () => {
+    const root = mkdtempSync(join(tmpdir(), 'tucano volta '))
+    const volta = join(root, 'volta.exe')
+    writeFileSync(volta, '')
+    const shim = writeVoltaShim(root, 'tucano-echo.cmd')
+    const args = ['--system-prompt', 'line one\nline two\r\n& echo pwned %PATH%', '--node', '--', '--version', '--help', 'say "hi"', 'ação']
+    withEnv(voltaEnv(root, root), () => {
+      expect(spawnable(shim, args)).toEqual({ file: volta, args: ['run', 'tucano-echo', ...args], verbatim: false })
+    })
+  })
+
+  it.runIf(win)('accepts Volta shim line endings and spacing variations, and dotted or hyphenated names', () => {
+    const root = mkdtempSync(join(tmpdir(), 'tucano volta '))
+    writeFileSync(join(root, 'volta.exe'), '')
+    const cases: [string, string, string][] = [
+      ['pi.cmd', '@echo off\nvolta run %~n0 %*\n', 'pi'],
+      ['my.tool.cmd', '  @ECHO   OFF  \r\n\tVOLTA   RUN   %~n0   %*  \r\n', 'my.tool'],
+      ['foo-bar.cmd', '\uFEFF@echo off\r\nvolta run %~N0 %*\r\n', 'foo-bar']
+    ]
+    withEnv(voltaEnv(root, root), () => {
+      for (const [name, text, expected] of cases) {
+        const shim = writeVoltaShim(root, name, text)
+        expect(spawnable(shim, ['--flag'])).toEqual({ file: join(root, 'volta.exe'), args: ['run', expected, '--flag'], verbatim: false })
+      }
+    })
+  })
+
+  it.runIf(win)('finds volta.exe on PATH before ProgramFiles or Volta home', () => {
+    const root = mkdtempSync(join(tmpdir(), 'tucano volta '))
+    const onPathDir = join(root, 'path')
+    const programFiles = join(root, 'pf')
+    const voltaHome = join(root, 'home')
+    for (const dir of [onPathDir, join(programFiles, 'Volta'), voltaHome]) mkdirSync(dir, { recursive: true })
+    const onPath = join(onPathDir, 'volta.exe')
+    writeFileSync(onPath, '')
+    writeFileSync(join(programFiles, 'Volta', 'volta.exe'), '')
+    writeFileSync(join(voltaHome, 'volta.exe'), '')
+    const shim = writeVoltaShim(root, 'tool.cmd')
+    withEnv({ ...voltaEnv(root, onPathDir), ProgramFiles: programFiles, VOLTA_HOME: voltaHome }, () => {
+      expect(spawnable(shim, ['--flag'])).toEqual({ file: onPath, args: ['run', 'tool', '--flag'], verbatim: false })
+    })
+  })
+
+  it.runIf(win)('falls back to ProgramFiles\\Volta\\volta.exe and then VOLTA_HOME or LOCALAPPDATA\\Volta', () => {
+    const root = mkdtempSync(join(tmpdir(), 'tucano volta '))
+    const shim = writeVoltaShim(root, 'tool.cmd')
+    const programFiles = join(root, 'pf')
+    const installed = join(programFiles, 'Volta', 'volta.exe')
+    mkdirSync(dirname(installed), { recursive: true })
+    writeFileSync(installed, '')
+    withEnv({ ...voltaEnv(root, root), ProgramFiles: programFiles }, () => {
+      expect(spawnable(shim, ['--flag']).file).toBe(installed)
+    })
+    const voltaHome = join(root, 'volta-home')
+    mkdirSync(voltaHome, { recursive: true })
+    const homeExe = join(voltaHome, 'volta.exe')
+    writeFileSync(homeExe, '')
+    withEnv({ ...voltaEnv(root, root), VOLTA_HOME: voltaHome }, () => {
+      expect(spawnable(shim, ['--flag']).file).toBe(homeExe)
+    })
+    const localAppData = join(root, 'local-app-data')
+    const localExe = join(localAppData, 'Volta', 'volta.exe')
+    mkdirSync(dirname(localExe), { recursive: true })
+    writeFileSync(localExe, '')
+    withEnv({ ...voltaEnv(root, root), LOCALAPPDATA: localAppData }, () => {
+      expect(spawnable(shim, ['--flag']).file).toBe(localExe)
+    })
+  })
+
+  it.runIf(win)('leaves a Volta shim going through cmd.exe when volta.exe cannot be found', () => {
+    const root = mkdtempSync(join(tmpdir(), 'tucano volta '))
+    const shim = writeVoltaShim(root, 'tool.cmd')
+    withEnv(voltaEnv(root, root), () => {
+      const s = spawnable(shim, ['--flag'])
+      expect(s.verbatim).toBe(true)
+      expect(s.file.toLowerCase()).toMatch(/cmd(\.exe)?$/)
+    })
+  })
+
+  it.runIf(win)('does not treat other volta run scripts as Volta shims', () => {
+    const root = mkdtempSync(join(tmpdir(), 'tucano volta '))
+    writeFileSync(join(root, 'volta.exe'), '')
+    const scripts: [string, string][] = [
+      ['node.cmd', '@echo off\r\nvolta run node %*\r\n'],
+      ['fixed.cmd', '@echo off\r\nvolta run tucano-echo %*\r\n'],
+      ['extra.cmd', '@echo off\r\nvolta run %~n0 %*\r\necho hi\r\n']
+    ]
+    withEnv(voltaEnv(root, root), () => {
+      for (const [name, text] of scripts) {
+        const s = spawnable(writeVoltaShim(root, name, text), ['--flag'])
+        expect(s.verbatim, name).toBe(true)
+        expect(s.file.toLowerCase()).toMatch(/cmd(\.exe)?$/)
+      }
+    })
+  })
+
   it.runIf(win)("runs a package's own .exe straight from its shim", () => {
     const dir = mkdtempSync(join(tmpdir(), 'tucano shim '))
     mkdirSync(join(dir, 'node_modules', 'fake-cli', 'bin'), { recursive: true })

@@ -5,7 +5,7 @@
 import { accessSync, constants, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFile, spawn } from 'node:child_process'
 import { homedir, userInfo } from 'node:os'
-import { delimiter, dirname, isAbsolute, join } from 'node:path'
+import { basename, delimiter, dirname, extname, isAbsolute, join } from 'node:path'
 
 import type { Os } from '../shared/types'
 
@@ -282,6 +282,29 @@ export function findOnPath(cmd: string): string | undefined {
   return undefined
 }
 
+// Volta's third-party Windows shims are two lines: `@echo off` and `volta run %~n0 %*`, where
+// %~n0 is the shim's file name without extension. Run volta.exe directly so cmd.exe never sees
+// the arguments.
+const VOLTA_SHIM = /^(?:\uFEFF)?[ \t]*@echo[ \t]+off[ \t]*\r?\n[ \t]*volta[ \t]+run[ \t]+%~n0[ \t]+%\*[ \t]*(?:\r?\n)?[ \t]*$/i
+
+function voltaExe(): string | undefined {
+  const fromPath = findOnPath('volta')
+  if (fromPath) return fromPath
+  const programFiles = process.env['ProgramFiles'] || 'C:\\Program Files'
+  const installed = join(programFiles, 'Volta', 'volta.exe')
+  if (existsSync(installed)) return installed
+  const homes = [
+    process.env['VOLTA_HOME'],
+    process.env['LOCALAPPDATA'] && join(process.env['LOCALAPPDATA'], 'Volta')
+  ].filter((d): d is string => !!d)
+  for (const home of homes) {
+    for (const candidate of [join(home, 'volta.exe'), join(home, 'bin', 'volta.exe')]) {
+      if (existsSync(candidate)) return candidate
+    }
+  }
+  return undefined
+}
+
 // What an npm shim runs. npm (and pnpm, yarn) write a .cmd that ends in
 // `"%_prog%" "%dp0%\node_modules\…\cli.js" %*`: node with the package's script,
 // or the package's own .exe. Pi's installer writes `"%node%" "%~dp0pi-launcher.js" %*`,
@@ -292,6 +315,11 @@ function shimTarget(shim: string): { file: string; args: string[] } | undefined 
     text = readFileSync(shim, 'utf8')
   } catch {
     return undefined
+  }
+  if (VOLTA_SHIM.test(text)) {
+    const exe = voltaExe()
+    if (!exe) return undefined
+    return { file: exe, args: ['run', basename(shim, extname(shim))] }
   }
   const target = [...text.matchAll(/"%~?dp0%?\\?([^"%]+)"\s+%\*/g)].at(-1)?.[1]
   if (!target) return undefined
