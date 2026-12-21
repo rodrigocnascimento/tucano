@@ -1,0 +1,8 @@
+{
+  "name": "tucano-echo-cli",
+  "version": "1.0.0",
+  "private": true,
+  "bin": {
+    "tucano-echo": "cli.js"
+  }
+}
