@@ -477,6 +477,130 @@ describe('folders the CLIs install into', () => {
     expect(withInstallDirs('/a', 'windows', home, withLocal, (p) => p === shims, () => undefined, unreadable)).toBe('/a')
   })
 
+  const setupMise = (
+    name: string,
+    opts: { mise?: boolean; status?: number | null; stdout?: (data: string) => string; badDir?: boolean } = {}
+  ): {
+    data: string
+    node22: string
+    node24: string
+    mise: string
+    env: Record<string, string>
+    exists: (p: string) => boolean
+    list: (p: string) => string[]
+    calls: { bin: string; args: string[]; cwd: string }[]
+    runner: (bin: string, args: string[], cwd: string) => { status: number | null; stdout: string }
+  } => {
+    const local = join(home, 'AppData', 'Local')
+    const data = join(home, `mise-${name}`)
+    const versionsRoot = join(data, 'installs', 'node')
+    const node22 = join(versionsRoot, '22.0.0')
+    const node24 = join(versionsRoot, '24.0.0')
+    const badDir = join(versionsRoot, '23.0.0')
+    const mise = join(home, '.local', 'bin', 'mise.exe')
+    const exists = (p: string): boolean =>
+      (!!opts.mise && p === mise) ||
+      p === node22 ||
+      p === join(node22, 'node.exe') ||
+      p === node24 ||
+      p === join(node24, 'node.exe') ||
+      (!!opts.badDir && p === badDir)
+    const list = (p: string): string[] => {
+      if (p === versionsRoot) return ['24.0.0', '22.0.0']
+      throw new Error('ENOENT')
+    }
+    const calls: { bin: string; args: string[]; cwd: string }[] = []
+    const runner = (bin: string, args: string[], cwd: string): { status: number | null; stdout: string } => {
+      calls.push({ bin, args, cwd })
+      return { status: opts.status === undefined ? 0 : opts.status, stdout: opts.stdout ? opts.stdout(data) : '' }
+    }
+    return { data, node22, node24, mise, env: { ...env, LOCALAPPDATA: local, MISE_DATA_DIR: data }, exists, list, calls, runner }
+  }
+
+  it("uses mise's global Node version from `mise where node` on Windows", () => {
+    const s = setupMise('global', {
+      mise: true,
+      stdout: (data) => `some notice\n${join(data, 'installs', 'node', '22.0.0')}\n\n`
+    })
+    expect(withInstallDirs('/a', 'windows', home, s.env, s.exists, () => undefined, s.list, s.runner)).toBe(['/a', s.node22].join(delimiter))
+    expect(s.calls).toEqual([{ bin: s.mise, args: ['where', 'node'], cwd: home }])
+  })
+
+  it('falls back to the newest mise Node when mise is missing, times out, fails, or returns no valid Node folder', () => {
+    const missing = setupMise('missing')
+    expect(withInstallDirs('/a', 'windows', home, missing.env, missing.exists, () => undefined, missing.list, missing.runner)).toBe(['/a', missing.node24].join(delimiter))
+    expect(missing.calls).toEqual([])
+
+    for (const [name, opts] of [
+      ['timeout', { mise: true, status: null, stdout: () => '' }],
+      ['exit', { mise: true, status: 1, stdout: () => '' }],
+      ['empty', { mise: true, status: 0, stdout: () => '\n\n' }],
+      ['bad-dir', { mise: true, badDir: true, status: 0, stdout: (data: string) => join(data, 'installs', 'node', '23.0.0') }]
+    ] as const) {
+      const s = setupMise(name, opts)
+      expect(withInstallDirs('/a', 'windows', home, s.env, s.exists, () => undefined, s.list, s.runner), name).toBe(['/a', s.node24].join(delimiter))
+      expect(s.calls, name).toHaveLength(1)
+    }
+
+    const thrown = setupMise('throws', { mise: true })
+    expect(
+      withInstallDirs('/a', 'windows', home, thrown.env, thrown.exists, () => undefined, thrown.list, () => {
+        throw new Error('mise failed')
+      })
+    ).toBe(['/a', thrown.node24].join(delimiter))
+  })
+
+  it('keeps the mise data directory fallback when `mise where node` fails', () => {
+    const s = setupMise('data-dir', { mise: true, status: 1, stdout: () => '' })
+    expect(withInstallDirs('/a', 'windows', home, s.env, s.exists, () => undefined, s.list, s.runner)).toBe(['/a', s.node24].join(delimiter))
+  })
+
+  it("caches mise's `where node` answer and failure for a short time", () => {
+    const ok = setupMise('cache-ok', {
+      mise: true,
+      stdout: (data) => join(data, 'installs', 'node', '22.0.0')
+    })
+    expect(withInstallDirs('/a', 'windows', home, ok.env, ok.exists, () => undefined, ok.list, ok.runner)).toBe(['/a', ok.node22].join(delimiter))
+    expect(withInstallDirs('/a', 'windows', home, ok.env, ok.exists, () => undefined, ok.list, ok.runner)).toBe(['/a', ok.node22].join(delimiter))
+    expect(ok.calls).toHaveLength(1)
+
+    const failed = setupMise('cache-fail', { mise: true, status: 1, stdout: () => '' })
+    expect(withInstallDirs('/a', 'windows', home, failed.env, failed.exists, () => undefined, failed.list, failed.runner)).toBe(['/a', failed.node24].join(delimiter))
+    expect(withInstallDirs('/a', 'windows', home, failed.env, failed.exists, () => undefined, failed.list, failed.runner)).toBe(['/a', failed.node24].join(delimiter))
+    expect(failed.calls).toHaveLength(1)
+  })
+
+  it.runIf(win)('finds mise.exe on PATH before the documented home install folder', () => {
+    const root = mkdtempSync(join(tmpdir(), 'tucano-mise '))
+    const pathDir = join(root, 'bin')
+    mkdirSync(pathDir, { recursive: true })
+    const onPath = join(pathDir, 'mise.exe')
+    writeFileSync(onPath, '')
+    const home2 = join(root, 'home')
+    const homeMise = join(home2, '.local', 'bin', 'mise.exe')
+    const data = join(home2, 'mise-data')
+    const node22 = join(data, 'installs', 'node', '22.0.0')
+    const versionsRoot = join(data, 'installs', 'node')
+    const exists = (p: string) => p === onPath || p === homeMise || p === node22 || p === join(node22, 'node.exe')
+    const list = (p: string) => {
+      if (p === versionsRoot) return ['22.0.0']
+      throw new Error('ENOENT')
+    }
+    const calls: { bin: string; args: string[]; cwd: string }[] = []
+    const before = process.env['PATH']
+    try {
+      process.env['PATH'] = pathDir
+      const out = withInstallDirs('/a', 'windows', home2, { ...env, MISE_DATA_DIR: data }, exists, () => undefined, list, (bin, args, cwd) => {
+        calls.push({ bin, args, cwd })
+        return { status: 0, stdout: node22 }
+      })
+      expect(out).toBe(['/a', node22].join(delimiter))
+      expect(calls[0]?.bin).toBe(onPath)
+    } finally {
+      process.env['PATH'] = before
+    }
+  })
+
   it('adds the npm global folder under a user-level prefix on macOS and Linux', () => {
     const npmGlobal = join(home, '.npm-global', 'bin')
     expect(withInstallDirs('/a', 'mac', home, env, (p) => p === npmGlobal)).toBe(['/a', npmGlobal].join(delimiter))

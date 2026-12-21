@@ -4,7 +4,7 @@
 // of the system, so they're tested for every system on any machine.
 import { randomBytes } from 'node:crypto'
 import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
-import { execFile, spawn } from 'node:child_process'
+import { execFile, spawn, spawnSync } from 'node:child_process'
 import { homedir, tmpdir, userInfo } from 'node:os'
 import { delimiter, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 
@@ -230,7 +230,52 @@ function fnmInstallDir(root: string, exists: (p: string) => boolean, list: (p: s
   return undefined
 }
 
-function miseNodeDir(data: string, exists: (p: string) => boolean, list: (p: string) => string[]): string | undefined {
+export type MiseRunner = (bin: string, args: string[], cwd: string) => { status: number | null; stdout: string }
+
+const MISE_WHERE_TIMEOUT_MS = 3000
+const MISE_CACHE_MS = 60_000
+const miseCache = new Map<string, { at: number; dir: string | undefined }>()
+
+const runMise: MiseRunner = (bin, args, cwd) => {
+  const result = spawnSync(bin, args, { cwd, shell: false, stdio: ['ignore', 'pipe', 'pipe'], timeout: MISE_WHERE_TIMEOUT_MS, windowsHide: true, encoding: 'utf8' })
+  return { status: result.status, stdout: typeof result.stdout === 'string' ? result.stdout : '' }
+}
+
+// mise.exe on PATH (winget, Scoop, Chocolatey and manual installs), or the Windows PowerShell
+// installer's documented default location: https://mise.jdx.dev/installing-mise.html#windows
+function miseExe(home: string, exists: (p: string) => boolean): string | undefined {
+  const onPath = findOnPath('mise')
+  if (onPath && exists(onPath)) return onPath
+  const installed = join(home, '.local', 'bin', 'mise.exe')
+  return exists(installed) ? installed : undefined
+}
+
+function miseWhereNode(home: string, exists: (p: string) => boolean, runner: MiseRunner): string | undefined {
+  const bin = miseExe(home, exists)
+  if (!bin) return undefined
+  try {
+    const result = runner(bin, ['where', 'node'], home)
+    if (result.status !== 0) return undefined
+    const dir = result.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).at(-1)
+    if (!dir || !exists(dir) || !exists(join(dir, 'node.exe'))) return undefined
+    return dir
+  } catch {
+    return undefined
+  }
+}
+
+function miseNodeDir(data: string, home: string, exists: (p: string) => boolean, list: (p: string) => string[], runner: MiseRunner): string | undefined {
+  const key = data.replace(/[\\/]+$/, '').toLowerCase()
+  const now = Date.now()
+  const cached = miseCache.get(key)
+  let where: string | undefined
+  if (cached && now - cached.at < MISE_CACHE_MS) {
+    where = cached.dir
+  } else {
+    where = miseWhereNode(home, exists, runner)
+    miseCache.set(key, { at: now, dir: where })
+  }
+  if (where) return where
   let versions: string[] = []
   try {
     versions = list(join(data, 'installs', 'node'))
@@ -248,7 +293,7 @@ function miseNodeDir(data: string, exists: (p: string) => boolean, list: (p: str
 // nvm-windows and mise only add their folder to a terminal's PATH, so an app opened from
 // Explorer never sees them; the person's own PATH still comes first, and only folders that
 // exist are added.
-function windowsRuntimeDirs(home: string, env: NodeJS.ProcessEnv, exists: (p: string) => boolean, list: (p: string) => string[]): string[] {
+function windowsRuntimeDirs(home: string, env: NodeJS.ProcessEnv, exists: (p: string) => boolean, list: (p: string) => string[], runner: MiseRunner): string[] {
   const appData = env['APPDATA'] || join(home, 'AppData', 'Roaming')
   const local = env['LOCALAPPDATA'] || join(home, 'AppData', 'Local')
   const fnm = fnmInstallDir(env['FNM_DIR'] || join(appData, 'fnm'), exists, list)
@@ -258,7 +303,7 @@ function windowsRuntimeDirs(home: string, env: NodeJS.ProcessEnv, exists: (p: st
   // pnpm 12 puts global shims in <root>\bin; older versions put them in the root itself.
   const pnpm = env['PNPM_HOME'] || join(local, 'pnpm')
   const mise = env['MISE_DATA_DIR'] || (env['XDG_DATA_HOME'] ? join(env['XDG_DATA_HOME'], 'mise') : join(local, 'mise'))
-  const miseNode = miseNodeDir(mise, exists, list)
+  const miseNode = miseNodeDir(mise, home, exists, list, runner)
   // Native mise shims (.exe) run directly; file mode writes only .cmd scripts and extensionless
   // scripts for Git Bash, which Windows can't run and spawnable would send through cmd.exe.
   const shims = env['MISE_SHIMS_DIR'] || join(mise, 'shims')
@@ -289,7 +334,8 @@ export function withInstallDirs(
   env: NodeJS.ProcessEnv = process.env,
   exists: (p: string) => boolean = existsSync,
   read: (p: string) => string | undefined = readText,
-  list: (p: string) => string[] = (p) => readdirSync(p)
+  list: (p: string) => string[] = (p) => readdirSync(p),
+  run: MiseRunner = runMise
 ): string {
   // Windows: npm's global folder (the person's prefix, or %APPDATA%\npm), Cursor's installer (%LOCALAPPDATA%\cursor-agent), Antigravity's (~/.gemini/bin or %LOCALAPPDATA%\agy\bin), and the folders of fnm, nvm-windows, Bun, pnpm and mise.
   // macOS/Linux: npm's global bin folder when the person gave npm a prefix of their own (ending up in ~/.npmrc), or the usual ~/.npm-global/bin.
@@ -305,7 +351,7 @@ export function withInstallDirs(
           env['LOCALAPPDATA'] && join(env['LOCALAPPDATA'], 'cursor-agent'),
           env['LOCALAPPDATA'] && join(env['LOCALAPPDATA'], 'agy', 'bin'),
           join(home, '.gemini', 'bin'),
-          ...windowsRuntimeDirs(home, env, exists, list)
+          ...windowsRuntimeDirs(home, env, exists, list, run)
         ]
       : [prefix && join(prefix, 'bin'), join(home, '.npm-global', 'bin')])
   ].filter((d): d is string => !!d)
