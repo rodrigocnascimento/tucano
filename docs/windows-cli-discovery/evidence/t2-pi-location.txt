@@ -7,3 +7,19 @@ pi.ps1
 (none)
 > pi --version (from the fnm folder)
 1.10.0
+
+> Get-Item %APPDATA%\fnm\aliases\default   (the folder is fnm's default Node)
+LinkType : Junction
+Target   : %APPDATA%\fnm\node-versions\v26.13.1\installation
+
+> %APPDATA%\fnm\aliases\default\npm.cmd ls -g --depth=0
+%APPDATA%\fnm\aliases\default -> .\
++-- @earendil-works/pi-coding-agent@1.10.0
++-- @opencode/cli@2.4.5
++-- npm@11.20.0
+`-- pnpm@12.28.0
+
+Timeline (CreationTime / LastWriteTime):
+2026-12-20 21:07:40  %LOCALAPPDATA%\Tucano Test\install.ps1 written by the app (see t2-install-script.txt)
+2026-12-20 21:07:47  %APPDATA%\fnm\aliases\default\node_modules\@earendil-works\pi-coding-agent created
+2026-12-20 21:08:05  %APPDATA%\fnm\aliases\default\pi.cmd created

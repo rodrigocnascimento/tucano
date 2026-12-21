@@ -1,0 +1,12 @@
+The script the Install button wrote for Pi (test app, TUCANO_DATA = %LOCALAPPDATA%\Tucano Test):
+
+> Get-Item "%LOCALAPPDATA%\Tucano Test\install.ps1"
+Length        : 48
+LastWriteTime : 2026-12-20 21:07:40
+
+> Get-Content "%LOCALAPPDATA%\Tucano Test\install.ps1"
+npm install -g @earendil-works/pi-coding-agent
+
+The app ran it as: powershell.exe -NoProfile -NoExit -ExecutionPolicy Bypass -File install.ps1
+(the window in t2-installer-window.png). PowerShell does not echo a script's commands, so the
+window shows only npm's output. What the script installed, and where, is in t2-pi-location.txt.
