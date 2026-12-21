@@ -179,9 +179,29 @@ Consequences:
 - **Multiple Node installations:** the default version can differ from what a project pins via `.node-version` or a project `mise.toml`; the default is the reasonable choice for a desktop app.
 - **PATH precedence:** existing folders (including `%APPDATA%\npm`) stay before version-manager folders; documented above.
 - **mise file mode / custom `shims_dir`:** `.cmd` mise shims and a shims directory moved via TOML are not detected in this first version.
-- **Volta (not included):** its folders aren't added and its behaviour is unchanged. Running `volta.exe run` directly doesn't help, because `volta.exe` starts tools through `cmd.exe /C` on Windows. See the [proposal](proposal.md#volta-explored-not-included).
+- **Volta (not included):** see [Volta: explored, not included](#volta-explored-not-included).
 - **pnpm layouts:** newer pnpm uses `<root>\bin`; adding both `<root>\bin` and `<root>` covers old and new layouts when they exist.
 - **Folder assumptions:** version-manager layouts can change. Resolution or listing failures degrade silently to today's behaviour, never break detection.
+
+## Alternatives considered
+
+- **Run the user's login shell or PowerShell profile to get `PATH`.** It would mimic the terminal, but starting a profile on every check is slow, runs arbitrary profile scripts, and goes against the current Windows design, where the app deliberately doesn't adopt the login shell.
+- **Call `fnm env` or `fnm list`.** It needs `fnm` found first and a process during detection. fnm's `aliases\default` folder already is the default version, so reading folders is enough.
+- **Read mise's config files.** The global Node can be `"22"`, `"lts"`, `"latest"`, `"prefix:22"` or a list, from `config.toml`, `MISE_GLOBAL_CONFIG_FILE`, `.tool-versions` or `MISE_NODE_VERSION`. Matching that means reimplementing mise's resolution; asking `mise where node` doesn't.
+- **Read mise's internal shim-mode marker.** Checking whether the shims folder has a `.exe` is simpler than depending on an internal `.mode` file, and naturally excludes `file` mode.
+- **Only special-case OpenCode.** Adding the runtime folders helps every npm harness and fixes the Node.js check at the same time, with no per-harness logic.
+- **Look for harnesses in every installed Node version.** Future work; see the [proposal](proposal.md#future-work).
+
+## Volta: explored, not included
+
+Volta's folders aren't added, and the app's behaviour with Volta is the same as today. If Volta's installer put `%LOCALAPPDATA%\Volta\bin` on the `PATH`, the app finds CLIs installed through Volta there. Their shims are `.cmd` files (`volta run %~n0 %*`), so the app runs them through `cmd.exe`, with each argument escaped, and refuses an argument with line breaks, which a harness prompt usually has.
+
+A fix was explored on the author's fork (branch `feat/windows-volta`, CI branch `ci/windows-volta`):
+
+1. **Run `volta.exe run <name> <args>` directly instead of the `.cmd`.** CI on real Windows showed that `volta.exe` itself starts the tool through `cmd.exe /C`. A three-line argument arrived as its first line only, `%PATH%` was expanded, `&` and `^` disappeared, and `|` or `<>` made `cmd.exe` fail. Arguments starting with `--` did arrive intact. Silently cutting a prompt, or letting `cmd.exe` interpret what a person typed, is worse than refusing it.
+2. **Make that path safe** by refusing, before starting the process, any argument with a line break or with `& | < > ^ % " ' ! ( )`. CI proved it safe: every such argument was refused, and an injection canary (`x & echo INJECTED> …`) never ran. But almost every real prompt has one of those characters, so it's more restrictive than today.
+
+A real fix would bypass `volta run`: read which Node and package Volta pinned for the tool, and start that `node.exe` with the package's script, as the app already does for npm shims. That depends on Volta's internal file layout, so it's left for a discussion with the maintainer.
 
 ## Tests
 

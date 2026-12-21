@@ -85,7 +85,7 @@ Notes:
 
 - **pnpm and Bun** keep Node from fnm, because they need a Node or provide their own runtime. Each scenario checks the global CLI inside that manager's own folder.
 - **nvm-windows 1.1.12** blocks on an invisible message box when its output is redirected ("should be run from a terminal"). CI runs it in a hidden console of its own and creates the `NVM_SYMLINK` junction directly.
-- **Volta** isn't part of this change (see [`proposal.md`](proposal.md#volta-explored-not-included)). Its exploration ran on the separate branch `ci/windows-volta`.
+- **Volta** isn't part of this change (see [`design.md`](design.md#volta-explored-not-included)). Its exploration ran on the separate branch `ci/windows-volta`.
 
 ## 3. Manual GUI checks
 
