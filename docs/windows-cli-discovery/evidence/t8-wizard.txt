@@ -1,7 +1,8 @@
 T8: setup wizard on a fresh data folder, final build
 
 Date:     2026-12-21, Windows 11 Home, fnm 1.39.0 (Node 26.13.1), OpenCode 2.4.5, Pi 1.10.0
-Build:    dist\win-unpacked\Tucano.exe from feat/windows-cli-discovery at 6eaeab81
+Build:    dist\win-unpacked\Tucano.exe from feat/windows-cli-discovery at 6eaeab81 (before the branch was
+          rebased onto upstream 0.8.2; the rebase only touched import lines)
           (npm run build + electron-builder --win dir; the bundle contains `mise where node`
           and no Volta code)
 Data:     %LOCALAPPDATA%\Tucano T8, which did not exist before the launch (fresh first run)

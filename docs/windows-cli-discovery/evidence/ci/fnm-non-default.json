@@ -1,6 +1,6 @@
 {
   "scenario": "fnm-non-default",
-  "startedAt": "2026-12-21T18:49:44.445Z",
+  "startedAt": "2026-12-21T23:12:48.784Z",
   "platform": "win32",
   "evidencePath": "D:\\a\\tucano\\tucano\\evidence\\fnm-non-default.json",
   "env": {
@@ -100,7 +100,7 @@
   },
   "canary": {
     "arg": "x & echo INJECTED> \"%TEMP%\\tucano-canary.txt\"",
-    "path": "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\tc-Mdx2h1\\tucano-canary.txt",
+    "path": "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\tc-oxS3il\\tucano-canary.txt",
     "exists": false,
     "ranEcho": true
   },

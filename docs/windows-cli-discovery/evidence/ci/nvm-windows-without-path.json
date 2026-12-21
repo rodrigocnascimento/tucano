@@ -1,6 +1,6 @@
 {
   "scenario": "nvm-windows-without-path",
-  "startedAt": "2026-12-21T18:49:59.587Z",
+  "startedAt": "2026-12-21T23:12:10.000Z",
   "platform": "win32",
   "evidencePath": "D:\\a\\tucano\\tucano\\evidence\\nvm-windows-without-path.json",
   "env": {
@@ -100,7 +100,7 @@
   },
   "canary": {
     "arg": "x & echo INJECTED> \"%TEMP%\\tucano-canary.txt\"",
-    "path": "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\tc-t3zslm\\tucano-canary.txt",
+    "path": "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\tc-6OL61S\\tucano-canary.txt",
     "exists": false,
     "ranEcho": true
   },

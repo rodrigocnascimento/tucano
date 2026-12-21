@@ -1,6 +1,6 @@
 {
   "scenario": "mise-shims-file",
-  "startedAt": "2026-12-21T18:49:56.472Z",
+  "startedAt": "2026-12-21T23:11:57.706Z",
   "platform": "win32",
   "evidencePath": "D:\\a\\tucano\\tucano\\evidence\\mise-shims-file.json",
   "env": {
@@ -101,7 +101,7 @@
   },
   "canary": {
     "arg": "x & echo INJECTED> \"%TEMP%\\tucano-canary.txt\"",
-    "path": "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\tc-b59QGC\\tucano-canary.txt",
+    "path": "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\tc-sAzOXE\\tucano-canary.txt",
     "exists": false,
     "ranEcho": true
   },

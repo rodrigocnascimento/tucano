@@ -1,6 +1,6 @@
 {
   "scenario": "mise-global",
-  "startedAt": "2026-12-21T18:50:06.983Z",
+  "startedAt": "2026-12-21T23:12:10.059Z",
   "platform": "win32",
   "evidencePath": "D:\\a\\tucano\\tucano\\evidence\\mise-global.json",
   "env": {
@@ -102,7 +102,7 @@
   },
   "canary": {
     "arg": "x & echo INJECTED> \"%TEMP%\\tucano-canary.txt\"",
-    "path": "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\tc-J9HxfE\\tucano-canary.txt",
+    "path": "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\tc-eymECh\\tucano-canary.txt",
     "exists": false,
     "ranEcho": true
   },
