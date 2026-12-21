@@ -1,0 +1,38 @@
+T8: setup wizard on a fresh data folder, final build
+
+Date:     2026-12-21, Windows 11 Home, fnm 1.39.0 (Node 26.13.1), OpenCode 2.4.5, Pi 1.10.0
+Build:    dist\win-unpacked\Tucano.exe from feat/windows-cli-discovery at 6eaeab81
+          (npm run build + electron-builder --win dir; the bundle contains `mise where node`
+          and no Volta code)
+Data:     %LOCALAPPDATA%\Tucano T8, which did not exist before the launch (fresh first run)
+Launch:   from Explorer (explorer.exe "dist\Tucano T8.lnk"). The shortcut runs
+          powershell.exe -NoProfile -WindowStyle Hidden -Command
+            "$env:TUCANO_DATA='%LOCALAPPDATA%\Tucano T8';
+             Start-Process '...\Tucano.exe' -ArgumentList '--force-renderer-accessibility'"
+          No PowerShell profile and no cmd.exe AutoRun, so fnm's per-shell PATH is not inherited.
+
+engines.json written by the app at startup (detection, before any wizard step):
+opencode {"installed":true,"path":"%APPDATA%\\fnm\\aliases\\default\\opencode.cmd","version":"2.4.5","loggedIn":true,"route":"providers","account":"inception, OpenCode Go, OpenCode · 46 modelos"}
+pi       {"installed":true,"path":"%APPDATA%\\fnm\\aliases\\default\\pi.cmd","version":"1.10.0","loggedIn":false,"account":"Sem modelos: faça login com pi (e /login)"}
+
+Wizard, step 2 ("Testando o que achei…" → "Achei 2 prontos pra usar"), see t8-wizard-harnesses.png:
+  Claude Code   Plano Claude Pro · respondeu em 3,5 s                                   ready
+  OpenCode      inception, OpenCode Go, OpenCode · 46 modelos · respondeu em 6,8 s      ready
+  Hermes        credentials or agent init failed                                        (not related: native installer, not under fnm)
+  Codex         Instalado. Falta entrar uma vez, pro Tucano.                            (needs the app's own login)
+  Pi isn't listed in this step: it's installed but has no login or models.
+
+Choices made while completing it (none affect detection):
+  step 1  name "Teste" instead of the Windows user name
+  step 2  "Trazer 2 ferramentas" and "Trazer 7 skills" turned off, so the test app doesn't start the user's MCP tools
+  step 3  "Pesquisar e resumir" → agent Iris
+  step 4  "Chamar Iris pro time", default autonomy
+  step 5  "Completo"; "Ajudar a melhorar o Tucano" turned off (no usage stats from a test app)
+Result: the main screen opens with Tuca and Iris in #geral, see t8-wizard-done.png.
+
+Not done in T8: a turn with a Tucano agent after the wizard (T3 covers an OpenCode turn), and
+choosing OpenCode as Iris's model (the wizard doesn't offer it; Iris uses the default).
+
+Test pitfall: while the window was covered by other windows, it stayed blank (the opening
+screen waits on a 600 ms timer, which Chromium throttles in a hidden window). It rendered as
+soon as the window was visible. That's the app's existing behaviour, not this change.
