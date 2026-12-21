@@ -1,0 +1,66 @@
+# Runs the Windows runtime discovery on a real runner: each job installs Node through one
+# version manager (and a local echo CLI globally), then runs the gated test with a minimal
+# Explorer-like PATH. It lives on ci/windows-runtime-matrix only; PRs to upstream keep the
+# normal Windows workflow. Every job uploads evidence/<scenario>.json.
+name: Windows Volta runtime matrix
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ci/windows-volta
+
+permissions:
+  contents: read
+
+jobs:
+  runtime:
+    name: ${{ matrix.scenario }}
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario:
+          - fnm
+          - fnm-no-alias
+          - fnm-opencode-v2
+          - fnm-opencode-v1
+          - pnpm
+          - mise-node
+          - mise-shims-exe
+          - mise-shims-file
+          - nvm-windows-with-path
+          - nvm-windows-without-path
+          - volta-with-path
+          - volta-without-path
+          - bun-with-path
+          - bun-without-path
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Prepare runtime and global CLI
+        timeout-minutes: 12
+        env:
+          TUCANO_E2E_RUNTIME: ${{ matrix.scenario }}
+        run: pwsh -NoProfile -File ./scripts/ci/windows-runtimes.ps1
+      - name: Run runtime discovery test
+        timeout-minutes: 10
+        env:
+          TUCANO_E2E_RUNTIME: ${{ matrix.scenario }}
+        run: npx vitest run test/windows-runtimes.e2e.test.ts
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-runtime-evidence-${{ matrix.scenario }}
+          path: evidence/${{ matrix.scenario }}.json
+          if-no-files-found: warn
+          retention-days: 7
