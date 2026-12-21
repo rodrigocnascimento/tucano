@@ -1,0 +1,5 @@
+opencode on the Explorer PATH alone: (not found)
+opencode after withInstallDirs(): C:\Users\rodri\AppData\Roaming\fnm\aliases\default\opencode.cmd
+npm after withInstallDirs(): C:\Users\rodri\AppData\Roaming\fnm\aliases\default\npm.cmd
+spawnable(): C:\Users\rodri\AppData\Roaming\fnm\aliases\default\node_modules\@opencode\cli\bin\opencode.exe --version (verbatim: false)
+opencode --version: opencode v2.4.5
