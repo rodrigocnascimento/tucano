@@ -11,7 +11,7 @@ Status: **runs on Windows 10/11 (x64)**, in development (`npm run dev`) and as a
 | Windows 10 or 11, x64 | Tested on Windows 10 Home 22H2 (19045) |
 | [Node.js](https://nodejs.org) 24+ | For `npm install` and the tests |
 | [Git for Windows](https://git-scm.com/download/win) | Its **Git Bash** is the shell agents' commands run in when an agent's computer is *This PC* (Claude Code on Windows needs it too). Without it, those commands fall back to `cmd.exe` |
-| At least one harness, signed in | Claude Code is the quickest: `irm https://claude.ai/install.ps1 \| iex`, then `claude auth login`. Codex, OpenCode, Pi and Cline install with npm (`npm install -g @openai/codex`, `npm install -g opencode-ai`, `npm install -g @earendil-works/pi-coding-agent`, `npm install -g cline`). Grok's installer is the POSIX script (`curl -fsSL https://x.ai/cli/install.sh \| bash`); it has no Windows one-liner |
+| At least one harness, signed in | Claude Code is the quickest: `irm https://claude.ai/install.ps1 \| iex`, then `claude auth login`. Codex, OpenCode, Pi and Cline install with npm (`npm install -g @openai/codex`, `npm install -g @opencode/cli`, `npm install -g @earendil-works/pi-coding-agent`, `npm install -g cline`). Grok's installer is the POSIX script (`curl -fsSL https://x.ai/cli/install.sh \| bash`); it has no Windows one-liner |
 | Optional: [Docker Desktop](https://www.docker.com/products/docker-desktop/) | For the isolated Linux computer. The first use pulls `node:22-bookworm` |
 | Optional: Google Chrome | For an agent's browser; it is found in `Program Files`, `Program Files (x86)` or `%LOCALAPPDATA%` |
 
@@ -65,7 +65,7 @@ To build just the unpacked app in `dist\win-unpacked\Tucano.exe`, run `npm run b
 
 | | macOS | Windows |
 |---|---|---|
-| Finding harness CLIs | The login shell's `PATH` (apps opened from Finder get a minimal one) | The process `PATH` as is (Windows gives every app the full one), trying each `PATHEXT` extension: `claude.exe`, `codex.cmd`… |
+| Finding harness CLIs | The login shell's `PATH` (apps opened from Finder get a minimal one) | The process `PATH` as is (Windows gives every app the full one), plus the folders of fnm, nvm-windows, Bun, pnpm and mise when they exist, trying each `PATHEXT` extension: `claude.exe`, `codex.cmd`… |
 | Running a CLI | Spawned directly | `.exe` spawned directly; an npm `.cmd` shim is read and its target run directly (`node <package>\cli.js`, or the package's `.exe`); any other `.cmd`/`.bat` through `cmd.exe`, with every argument escaped for it, refusing a multi-line argument (Node refuses to spawn a `.cmd` directly) |
 | Stopping a CLI or command | `SIGTERM`/`SIGKILL` to the process group | `taskkill /t /f` on the process tree, plus the MSYS process group (see below) |
 | *This Mac / This PC* computer | `/bin/bash`, the login shell's environment | Git's MSYS `bash.exe` (with `MSYSTEM` and the Git tools on `PATH`, as Git Bash's launcher sets them), the app's environment minus `TUCANO_*`, `ELECTRON_*`, `VITE_*` and `NODE_OPTIONS`; `cmd.exe` if Git isn't installed. The agent's tool description and system prompt say which shell it is |
@@ -139,7 +139,7 @@ Shortcuts (Ctrl off a Mac), their labels (`shortcut(platform, key)`), the menu a
 |---|---|
 | `components/Harness.tsx` | "Paste in PowerShell", with the Windows install command when there is one |
 | `components/Splash.tsx` | Not Windows-specific, found while running here: in dev, StrictMode runs the splash effect twice, and the second run couldn't parse the leaves' `translate(…)` after GSAP had rewritten it, which crashed the window. Each leaf's position is now kept in a `data-at` attribute the first time it's read |
-| `src/shared/types.ts` | `ENGINES[…].windows`: the PowerShell install commands for Claude Code (`irm https://claude.ai/install.ps1 \| iex`) and OpenCode (`npm install -g opencode-ai`) |
+| `src/shared/types.ts` | `ENGINES[…].windows`: the PowerShell install commands for Claude Code (`irm https://claude.ai/install.ps1 \| iex`) and OpenCode (`npm install -g @opencode/cli`) |
 
 ### Tests (`test`)
 
