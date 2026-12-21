@@ -5,7 +5,7 @@ import { delimiter, dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { dockerProblem, ownedBack } from '../src/core/computer'
 import { autostartEntry, autostartFile, chromeCandidates, chromeKeyringFlags, electronPasswordStore, executableNames, fallbackPath, findChrome, findOnPath, gitRoot, loginShell, npmPrefix, onPath, openWindowsConsole, osOf, shellCommand, spawnable, systemName, terminalCommand, userAgentPlatform, withInstallDirs } from '../src/core/platform'
-import { shortcut } from '../src/shared/types'
+import { ENGINES, shortcut } from '../src/shared/types'
 
 const win = process.platform === 'win32'
 
@@ -32,6 +32,10 @@ describe('the system the app runs on', () => {
   it('shows shortcuts with ⌘ on a Mac and Ctrl elsewhere', () => {
     expect(shortcut('mac', 'N')).toBe('⌘N')
     expect(shortcut('linux', 'N')).toBe('Ctrl+N')
+  })
+
+  it('offers OpenCode 2 for new Windows installs', () => {
+    expect(ENGINES.opencode.windows).toBe('npm install -g @opencode/cli')
   })
 })
 
@@ -267,6 +271,26 @@ describe('spawning a CLI', () => {
       ].join('\r\n')
     )
     expect(spawnable(shim, ['models', '--standalone'])).toEqual({ file: exe, args: ['models', '--standalone'], verbatim: false })
+  })
+
+  it.runIf(win)("runs an @opencode/cli shim's native executable directly", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tucano shim '))
+    mkdirSync(join(dir, 'node_modules', '@opencode', 'cli', 'bin'), { recursive: true })
+    const exe = join(dir, 'node_modules', '@opencode', 'cli', 'bin', 'opencode.exe')
+    writeFileSync(exe, '')
+    writeFileSync(join(dir, 'opencode.cmd'), '@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n"%dp0%\\node_modules\\@opencode\\cli\\bin\\opencode.exe"   %*\r\n')
+    expect(spawnable(join(dir, 'opencode.cmd'), ['models', '--standalone'])).toEqual({ file: exe, args: ['models', '--standalone'], verbatim: false })
+  })
+
+  it.runIf(win)('uses the node beside an opencode-ai shim in a version manager folder', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tucano shim '))
+    mkdirSync(join(dir, 'node_modules', 'opencode-ai', 'bin'), { recursive: true })
+    const script = join(dir, 'node_modules', 'opencode-ai', 'bin', 'opencode.js')
+    writeFileSync(script, '')
+    const node = join(dir, 'node.exe')
+    writeFileSync(node, '')
+    writeFileSync(join(dir, 'opencode.cmd'), '@ECHO off\r\n"%dp0%\\node_modules\\opencode-ai\\bin\\opencode.js"   %*\r\n')
+    expect(spawnable(join(dir, 'opencode.cmd'), ['models'])).toEqual({ file: node, args: [script, 'models'], verbatim: false })
   })
 
   it.runIf(win)('refuses a multi-line argument for any other script, instead of losing the flags after it', () => {
