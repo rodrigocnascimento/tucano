@@ -15,6 +15,7 @@ Companion to [`proposal.md`](proposal.md); validation results in [`validation.md
   - `opencodeMajor()` in `src/core/engines/opencode-v2.ts` defaults to `1` when the version cannot be parsed.
 - `src/core/engine-check.ts`
   - `detectEngine()` refreshes `process.env.PATH = withInstallDirs(process.env.PATH)` before checking one harness.
+- Callers: Settings › Agent Models and the setup wizard (`Intro.tsx` › `ConnectAi`, which refreshes every 5 s) both go through `detectEngines`/`detectEngine`, so they see the same harnesses. `src/core/apps.ts` also calls `withInstallDirs`.
 - `src/core/platform.ts`
   - `withInstallDirs(path, os, home, env, exists, read, list)` appends existing folders:
     - all systems: `~/.local/bin`, `~/.grok/bin`;
@@ -94,26 +95,40 @@ Candidates returned only on Windows and only when they exist:
 | fnm | `env.FNM_DIR` or `%APPDATA%\fnm` | `<root>\aliases\default` | Add if the default alias resolves to a Node install, i.e. `<alias>\node.exe` exists (works through the junction). On Windows fnm creates a junction; there is no text-file alias branch. |
 | fnm (fallback) | same | `<root>\node-versions\<highest>\installation` | If the default alias is absent, list `node-versions`, keep `^v?\d+\.\d+\.\d+$`, sort numerically descending, pick the first with `installation\node.exe`. |
 | nvm-windows / official Node | `env.NVM_SYMLINK` or `%ProgramFiles%\nodejs` | that folder | Add if `node.exe` exists there. `%ProgramFiles%\nodejs` is also where the official Node installer puts Node; nvm-windows symlinks its active version there or at `NVM_SYMLINK`. `NVM_HOME` holds nvm itself, not Node, so it is not added. |
-| Volta | `env.VOLTA_HOME` or `%LOCALAPPDATA%\Volta` | `<root>\bin` | Add if it exists. |
 | Bun | `env.BUN_INSTALL` or `%USERPROFILE%\.bun` | `<root>\bin` | Add if it exists. |
 | pnpm | `env.PNPM_HOME` or `%LOCALAPPDATA%\pnpm` | `<root>\bin`, then `<root>` | Add each that exists. pnpm 12 puts global shims in `<root>\bin`; older versions put them in `<root>` itself. |
-| mise Node | `env.MISE_DATA_DIR`, else `env.XDG_DATA_HOME\mise`, else `%LOCALAPPDATA%\mise` | highest `<data>\installs\node\<version>` with `node.exe` | List `installs\node`, keep semver, sort descending, pick the first with `node.exe` (works through mise's junction in the identity layout). |
+| mise Node | `env.MISE_DATA_DIR`, else `env.XDG_DATA_HOME\mise`, else `%LOCALAPPDATA%\mise` | the folder `mise where node` prints; else the highest `<data>\installs\node\<version>` with `node.exe` | See [mise's global version](#mises-global-version) below. The fallback lists `installs\node`, keeps semver, sorts descending and picks the first with `node.exe` (works through mise's junction in the identity layout). |
 | mise shims | `env.MISE_SHIMS_DIR` or `<data>\shims` | the shims folder | Add if it exists and listing it finds at least one `*.exe`. Native modes (`exe`, `hardlink`, `symlink`) produce `.exe` shims; `file` mode produces only `.cmd` and extensionless scripts and is skipped naturally. Listing errors are ignored silently. No internal `.mode` file is read. |
 
 Resolution notes:
 
 - Prefer the fnm default alias folder over listing versions: it follows `fnm default` changes without a restart, and the junction makes `<alias>\node.exe`, `<alias>\npm.cmd` and `<alias>\opencode.cmd` valid paths.
 - Do not scan `fnm_multishells`; those folders are per-shell and disappear. (`FNM_MULTISHELL_PATH` is harmless if already on `PATH` from launching via a terminal; deduplication keeps it untouched.)
-- Do not read mise's TOML config; the highest installed Node version is used. See Risks.
+- Do not read mise's config files; ask mise (below).
 - Any listing failure (`readdir`) is caught and returns no candidates instead of throwing during startup detection.
 - **Final Windows order** in `withInstallDirs`:
   1. the user's existing `PATH` (untouched, first);
   2. `~/.local/bin`, `~/.grok/bin`;
   3. npm prefix from environment/`~/.npmrc`, `%APPDATA%\npm`, Cursor, Antigravity, Gemini;
-  4. fnm, nvm-windows/official Node, Volta, Bun, pnpm (`bin` then root), mise Node, mise shims.
+  4. fnm, nvm-windows/official Node, Bun, pnpm (`bin` then root), mise Node, mise shims.
 
   Existing folders stay before the new version-manager folders to minimize behaviour change and preserve legacy global npm installs in `%APPDATA%\npm`. Anything explicitly placed in the user's `PATH` still wins over everything appended. An old `opencode-ai` 1.x in `%APPDATA%\npm` can therefore win over a 2.x in the fnm folder when neither is in the user's `PATH`; this is documented and accepted.
 - Existing case-insensitive trailing-slash deduplication applies unchanged, so repeated calls (startup, each `detectEngine`, `installer`) are idempotent.
+
+#### One version per manager
+
+Each manager contributes **one** Node folder, the one a new terminal uses by default: fnm's `aliases\default`, nvm-windows' `NVM_SYMLINK`, mise's global version. Other installed versions are never added, so a harness installed only under a non-default version isn't found, as in the terminal. CI proves this for all three (see [`validation.md`](validation.md)). Adding the other versions after the default one is described as future work in the [proposal](proposal.md#future-work).
+
+#### mise's global version
+
+mise's global Node can't be read from one file. It can be `"22"`, `"lts"`, `"latest"`, a prefix or a list, from `config.toml`, `MISE_GLOBAL_CONFIG_FILE`, `.tool-versions` or `MISE_NODE_VERSION`. So the app asks mise:
+
+- **`mise.exe`:** `findOnPath('mise')` (winget, Scoop, Chocolatey and manual installs put it on `PATH`), else `~\.local\bin\mise.exe`, the default of mise's PowerShell installer ([mise docs](https://mise.jdx.dev/installing-mise.html#windows)). No other folders are guessed.
+- **The call:** `mise where node` with the user's home folder as `cwd` (so the global config applies, not a project's), no shell, `stdin` ignored, 3 s timeout, `spawnSync`, since `withInstallDirs` is synchronous.
+- **The answer:** the last non-empty line of stdout, accepted only if it's a folder containing `node.exe`. stderr is ignored. Configs are never trusted automatically (no `--yes`).
+- **Fallback:** mise not found, timeout, non-zero exit, empty or invalid answer → the highest installed version, as before. Nothing throws during detection.
+- **Cache:** the answer, including a failure, is kept for 60 s per mise data folder, so repeated detection (the setup wizard refreshes every 5 s) starts mise at most once a minute.
+- **Tests:** the runner is the optional eighth parameter of `withInstallDirs`, so unit tests never start a real mise.
 
 ### 2. Refresh discovery in `installer()`
 
@@ -152,17 +167,19 @@ Consequences:
 - `spawnable()` is unchanged. It already handles both shim shapes:
   - `opencode-ai` 1.x `.cmd` → `node <cli.js>` using `node.exe` beside the shim or `node` on the discovered `PATH`;
   - `@opencode/cli` 2.x `.cmd` → `node_modules\@opencode\cli\bin\opencode.exe` directly;
-  - pnpm global `.cmd` → `%~dp0\..\global\v11\<hash>\node_modules\...\opencode.exe` directly (verified against a real pnpm 12 shim).
+  - pnpm global `.cmd` → `%~dp0\..\global\v11\<hash>\node_modules\...\opencode.exe` directly (verified against a real pnpm 12 shim);
+  - Pi's installer shim (`IF EXIST … SET node=…`, from [#817](https://github.com/eduwxyz/tucano/pull/817)) → the same handling, now also when the shim sits in the fnm folder.
 - Renderer needs no changes; the existing `needsNode` branch starts working once `findOnPath('npm')` succeeds.
 - macOS/Linux directory lists remain unchanged.
 
 ## Risks
 
-- **mise Node version:** picking the highest installed version under `installs\node` can differ from the version the person selected globally in `~/.config/mise/config.toml`. Reading mise's TOML config is out of scope for this change; this is a known limitation for a desktop app.
-- **Multiple Node installations:** fnm's default alias (or highest version) can differ from what a project uses via `.node-version`; the default is the reasonable choice for a desktop app.
+- **mise fallback:** when `mise.exe` isn't found or doesn't answer, the highest installed version is used, which can differ from the global one.
+- **A process during detection:** `mise where node` can block detection for up to 3 s, at most once a minute (cache).
+- **Multiple Node installations:** the default version can differ from what a project pins via `.node-version` or a project `mise.toml`; the default is the reasonable choice for a desktop app.
 - **PATH precedence:** existing folders (including `%APPDATA%\npm`) stay before version-manager folders; documented above.
 - **mise file mode / custom `shims_dir`:** `.cmd` mise shims and a shims directory moved via TOML are not detected in this first version.
-- **Volta global CLIs (known limitation, out of scope):** Volta writes `.cmd` shims with `volta run %~n0 %*` for globally installed packages. `shimTarget` does not match them, so `spawnable` falls back to `cmd.exe` and refuses multi-line arguments. Volta's own `node.exe`/`npm.exe` shims are native and unaffected. This already happens today, because Volta's installer adds `Volta\bin` to `PATH`. Possible follow-up: in `shimTarget`, map `volta run <name> %*` to `{ file: <volta.exe>, args: ['run', <name>] }`, with `volta.exe` found next to the shim's folder or on `PATH`.
+- **Volta (not included):** its folders aren't added and its behaviour is unchanged. Running `volta.exe run` directly doesn't help, because `volta.exe` starts tools through `cmd.exe /C` on Windows. See the [proposal](proposal.md#volta-explored-not-included).
 - **pnpm layouts:** newer pnpm uses `<root>\bin`; adding both `<root>\bin` and `<root>` covers old and new layouts when they exist.
 - **Folder assumptions:** version-manager layouts can change. Resolution or listing failures degrade silently to today's behaviour, never break detection.
 
@@ -171,8 +188,8 @@ Consequences:
 ### `test/platform.test.ts`
 
 - **fnm:** default alias junction (and not added on macOS), `FNM_DIR` override, fallback picks numeric highest version, unreadable `node-versions` ignored, deduplication with case/trailing slash.
-- **Other managers:** nvm-windows/Volta/Bun/pnpm env overrides, pnpm `<root>\bin` + `<root>` and root-only older layout, default fallbacks (`%ProgramFiles%\nodejs`, `%LOCALAPPDATA%\Volta`, `~/.bun`, `%LOCALAPPDATA%\pnpm`).
-- **mise Node:** highest semver with `node.exe` (skipping higher versions without `node.exe` and non-version aliases), `MISE_DATA_DIR` and `XDG_DATA_HOME` overrides.
+- **Other managers:** nvm-windows/Bun/pnpm env overrides, pnpm `<root>\bin` + `<root>` and root-only older layout, default fallbacks (`%ProgramFiles%\nodejs`, `~/.bun`, `%LOCALAPPDATA%\pnpm`).
+- **mise Node:** `mise where node` wins (global 22 with 24 installed → 22); mise missing, timeout, non-zero exit, empty output or a folder without `node.exe` → highest semver with `node.exe` (skipping higher versions without `node.exe` and non-version aliases); two calls within the cache start mise once; `MISE_DATA_DIR` and `XDG_DATA_HOME` overrides.
 - **mise shims:** added when folder has a `.exe`, custom `MISE_SHIMS_DIR`, skipped when only `.cmd`/extensionless scripts exist (`mise x -- %*` file mode), unreadable shims folder ignored.
 - **npm discovery:** `findOnPath('npm')` finds a fake `npm.cmd` in an fnm installation folder after `withInstallDirs` updates `PATH`.
 - **Shims:** real-shaped pnpm 12 shim resolving its exe target; `@opencode/cli` shim running its native exe; `opencode-ai` v1 shim using the `node.exe` beside it.
@@ -191,7 +208,8 @@ Consequences:
 
 ## Implementation checklist
 
-- [x] `platform.ts`: add `fnmInstallDir`, `miseNodeDir`, `windowsRuntimeDirs`; extend `withInstallDirs` with optional `list`.
+- [x] `platform.ts`: add `fnmInstallDir`, `miseNodeDir`, `windowsRuntimeDirs`; extend `withInstallDirs` with optional `list` and `run`.
+- [x] `platform.ts`: ask `mise where node`, with fallback and cache.
 - [x] `index.ts`: refresh `withInstallDirs` inside `installer()` before the npm check.
 - [x] `types.ts`: update `ENGINES.opencode.windows`.
 - [x] `docs/windows.md`: update install command and change log.

@@ -15,9 +15,9 @@ Covered on any OS, in `test/platform.test.ts`:
 - **Folder resolution:**
   - fnm (default alias junction, newest version, `FNM_DIR`);
   - nvm-windows / official Node (`NVM_SYMLINK`, `%ProgramFiles%\nodejs`);
-  - Volta, Bun;
+  - Bun;
   - pnpm (`<root>\bin` and `<root>`);
-  - mise (`installs\node\<newest>`, and shims only when they are `.exe`).
+  - mise (the folder `mise where node` prints, with a fake mise; the newest `installs\node\<v>` when mise is missing, times out, fails or prints a folder without `node.exe`; one mise call per cache window; shims only when they are `.exe`).
 - **Behaviour:** env overrides, order, case-insensitive deduplication, no leak to macOS/Linux, unreadable folders.
 - **Real shim shapes read by `spawnable()`:**
   - npm `@opencode/cli` (native `.exe`);
@@ -31,18 +31,20 @@ Covered on any OS, in `test/platform.test.ts`:
 
 ### Per scenario
 
-1. **Install:** the version manager and a Node through it (fixed versions, official installers). Then a fake CLI, `tucano-echo`, installed globally, so the manager writes its real shim. It prints the arguments it receives as JSON. The OpenCode scenarios install OpenCode too.
+1. **Install:** the version manager and a Node through it (fixed versions, official installers). Then a fake CLI, `tucano-echo`, installed globally, so the manager writes its real shim. It prints, as JSON, the arguments it received, `process.version` and `process.execPath`, so the evidence shows which Node actually ran it. The OpenCode scenarios install OpenCode too.
 2. **Simulate Explorer:** start from a `PATH` with only `%SystemRoot%\System32;%SystemRoot%`, then apply `withInstallDirs()`.
    - The runner image ships its own Node in `C:\Program Files\nodejs`, which is also nvm-windows' fallback folder. Outside the nvm scenarios, `ProgramFiles` points to a missing folder so that this Node can't make a scenario pass.
 3. **Find:** `findOnPath('node'|'npm'|'tucano-echo'|'opencode')` must return a path **inside the manager's folder**. Being found anywhere is not enough.
-4. **Run:** `spawnable(<shim>, ['line 1\nline 2', '--flag'])` must not go through `cmd.exe` (`verbatim: false`). Run for real, it must print exactly those arguments. This is the check a multi-line prompt depends on.
+4. **Run:** `spawnable(<shim>, args)` must not go through `cmd.exe` (`verbatim: false`). Run for real, the CLI must print exactly the arguments it was given. The arguments are the hard cases for a prompt: three lines (`\n` and `\r\n`), `diz "olá"`, `dois espaços`, `ação`, `%PATH%`, `^`, `&`, `|`, `<>`, `--version`, `--node`, `--help`, `--`, and an injection canary, `x & echo INJECTED> "%TEMP%\tucano-canary.txt"`. The scenario fails if the canary file exists afterwards.
 5. **Evidence:** a JSON file per scenario, uploaded as an artifact and copied to `evidence/ci/`.
+
+The rule scenarios (`*-non-default`, `*-non-active`, `mise-global`) run in two phases. First `tucano-echo` is installed only under the version that isn't the default, then under the default one; the JSON's `rule` block records both phases.
 
 ### Results
 
-Run: [50699251815](https://github.com/rodrigocnascimento/tucano/actions/runs/50699251815) · branch `ci/windows-runtime-matrix` at `f5703162` (on top of `feat/windows-cli-discovery` at `7d9f8fda`) · **14/14 passed** · JSON per scenario in [`evidence/ci/`](evidence/ci/).
+Run: [50873313897](https://github.com/rodrigocnascimento/tucano/actions/runs/50873313897) · branch `ci/windows-runtime-matrix` at `59b7a005` (on top of `feat/windows-cli-discovery` at `42347b65`) · **16/16 passed** · JSON per scenario in [`evidence/ci/`](evidence/ci/).
 
-"Runs directly" below means: `spawnable(shim, ['linha 1\nlinha 2', '--flag'])` returned `verbatim: false`, and the fake CLI printed exactly `["linha 1\nlinha 2","--flag"]`.
+"Runs directly" below means: `spawnable` returned `verbatim: false`, every hard argument above arrived intact, and the canary file was not created. That holds in all 16 scenarios.
 
 | Scenario | Covers | Found in (`tucano-echo` / `npm`) | Result |
 |---|---|---|---|
@@ -56,16 +58,34 @@ Run: [50699251815](https://github.com/rodrigocnascimento/tucano/actions/runs/506
 | `mise-shims-file` | mise `file` mode | `mise\installs\node\24.24.0` | **Pass** (`shims` **not** added, as expected) |
 | `nvm-windows-with-path` | nvm-windows as installed | `NVM_SYMLINK` (`C:\nvm-ci-node`) | **Pass**, runs directly |
 | `nvm-windows-without-path` | nvm-windows fallback | `NVM_SYMLINK` (`C:\nvm-ci-node`) | **Pass**, runs directly |
-| `volta-with-path` | Volta as installed | `%LOCALAPPDATA%\Volta\bin\tucano-echo.cmd` / `C:\Program Files\Volta` | **Pass with known limitation:** found; runs through `cmd.exe` (`verbatim: true`), multi-line argument refused |
-| `volta-without-path` | Volta fallback for `Volta\bin` | same | **Same as above** |
 | `bun-with-path` | Bun as installed | `.bun\bin\tucano-echo.exe` / Node from fnm | **Pass**, runs directly |
 | `bun-without-path` | Bun fallback | same | **Pass**, runs directly |
+| `fnm-non-default` | [the rule](proposal.md#the-rule-the-node-the-terminal-would-use), fnm | see below | **Pass** |
+| `nvm-windows-non-active` | the rule, nvm-windows | see below | **Pass** |
+| `mise-global` | the rule, mise | see below | **Pass** |
+| `mise-global-fallback` | mise without `mise.exe` | see below | **Pass** |
+
+### The rule: one Node per manager, the terminal's default
+
+Each scenario installs Node **22.24.0** and **24.24.0** and makes 22 the default: `fnm default`, `nvm use`, or `mise use -g node@22`. So the default is deliberately **not** the highest version. "Node" is the `node` the app found; "ran on" is what `tucano-echo` printed about the Node that ran it.
+
+| Scenario | Phase: `tucano-echo` installed under | Expected | Found | Node | Ran on |
+|---|---|---|---|---|---|
+| `fnm-non-default` | 24 only (not the default) | not found | not found | `v22.24.0` | — |
+| | 22 (the default) | found in `fnm\aliases\default` | `fnm\aliases\default\tucano-echo.cmd` | `v22.24.0` | `v22.24.0`, `fnm\aliases\default\node.exe` |
+| `nvm-windows-non-active` | 24 only (not active) | not found | not found | `v22.24.0` | — |
+| | 22 (active) | found in `NVM_SYMLINK` | `C:\nvm-ci-node\tucano-echo.cmd` | `v22.24.0` | `v22.24.0`, `C:\nvm-ci-node\node.exe` |
+| `mise-global` | 24 only (not global) | not found | not found | `v22.24.0`: `mise where node` won over the higher 24 | — |
+| | 22 (global) | found in `mise\installs\node\22.24.0` | `…\22.24.0\tucano-echo.cmd` | `v22.24.0` | `v22.24.0`, `…\22.24.0\node.exe` |
+| `mise-global-fallback` | 24; `mise.exe` removed after setup | fallback to the highest | `…\24.24.0\tucano-echo.cmd` (`fallback: true`) | `v24.24.0` | `v24.24.0`, `…\24.24.0\node.exe` |
+
+This proves the rule both ways: a harness under a non-default version is not picked up, and one under the default version is found and runs on that version's Node. The fallback row shows what happens when mise can't answer: the highest version, the behaviour before this change.
 
 Notes:
 
-- **Volta:** the MSI installs `volta.exe` and its `node.exe`/`npm.exe` shims in `C:\Program Files\Volta` and puts that folder on the **machine** `PATH`, which Explorer always has. "Without path" therefore removes only the user entry, `%LOCALAPPDATA%\Volta\bin`, where the global CLI shims live. The new fallback finds those shims. They are `.cmd` files that run `volta run %~n0 %*`, which the app runs through `cmd.exe`. That's the known limitation in [`proposal.md`](proposal.md#known-limitations), recorded under `knownLimitation` in the JSON and out of scope for this change.
 - **pnpm and Bun** keep Node from fnm, because they need a Node or provide their own runtime. Each scenario checks the global CLI inside that manager's own folder.
 - **nvm-windows 1.1.12** blocks on an invisible message box when its output is redirected ("should be run from a terminal"). CI runs it in a hidden console of its own and creates the `NVM_SYMLINK` junction directly.
+- **Volta** isn't part of this change (see [`proposal.md`](proposal.md#volta-explored-not-included)). Its exploration ran on the separate branch `ci/windows-volta`.
 
 ## 3. Manual GUI checks
 
@@ -73,8 +93,8 @@ On Windows 11 with fnm as the only Node installation: no Node or fnm in the Expl
 
 ### Setup
 
-- **The test build:** `dist\win-unpacked\Tucano.exe`, built from the branch, without an installer. It's opened by `dist\Tucano Test.cmd`, which sets `TUCANO_DATA=%LOCALAPPDATA%\Tucano Test`. With its own data folder and its own single-instance lock, it runs next to an installed Tucano without touching it.
-- **Start it from Explorer** (`explorer.exe "dist\Tucano Test.cmd"`, or a double click), never from a terminal where the fnm profile has already run.
+- **The test build:** `dist\win-unpacked\Tucano.exe`, built from the branch, without an installer. It's opened by the shortcut `dist\Tucano Test.lnk`, which runs `powershell.exe -NoProfile` to set `TUCANO_DATA=%LOCALAPPDATA%\Tucano Test` and start the app (see the AutoRun pitfall below for why not a `.cmd`). With its own data folder and its own single-instance lock, it runs next to an installed Tucano without touching it.
+- **Start it from Explorer** (a double click on the shortcut), never from a terminal where the fnm profile has already run.
 - **Check the Explorer environment:** `Win+R` → `cmd`, then `where node` / `where npm`. Both should find nothing (`evidence/env-explorer.txt`).
 - **The OpenCode version** doesn't show on the settings screen; it's recorded separately. Run `opencode --version` through the `PATH` that `withInstallDirs()` builds from the Explorer `PATH` (`evidence/opencode-version.txt`).
 
@@ -93,6 +113,10 @@ Run on 2026-12-20, Windows 11 Home, fnm 1.39.0, Node 26.13.1, OpenCode 2.4.5, te
 **Pitfall found while testing: `cmd.exe` AutoRun.** On the test machine, `HKCU\Software\Microsoft\Command Processor\AutoRun` runs an fnm init script, so **any** `.cmd` started from Explorer gets fnm's `PATH` before it runs. A `.cmd` launcher for the test build would therefore hand Node to the app and hide the bug. The test build is launched instead from a shortcut that runs `powershell.exe -NoProfile` directly. That skips both `cmd.exe`'s AutoRun and the PowerShell profile, and `env-explorer.txt` was recorded through the same path. The app is unaffected: it runs `.cmd` shims with `cmd.exe /d`, which skips AutoRun, and opens its installer with `-NoProfile`.
 
 Pi was left installed (under fnm) and unconfigured. npm skipped `protobufjs`'s postinstall script, because of its new `allowScripts` policy. If Pi ever needs it: `npm install -g --allow-scripts=protobufjs @earendil-works/pi-coding-agent`.
+
+The manual checks ran on a build from `7d9f8fda`, before Volta was taken out and before `mise where node`. Neither change touches fnm, which is all this machine uses, and CI covers both on the final code.
+
+The setup wizard (first run) wasn't clicked through separately. It checks harnesses through the same `detectEngines`/`detectEngine` code as Settings (see [`design.md`](design.md)), which T1 and T2 exercise.
 
 T4–T6 are covered by CI on clean machines, so the author's own setup stays untouched (no global installs, no change to `fnm default`). T7 was only about the test build sitting next to the installed Tucano. It was checked when the build was first opened, and it doesn't matter for the change itself.
 

@@ -8,7 +8,7 @@
 
 On Windows, the app finds harness CLIs and Node.js only through the `PATH` inherited from the parent process plus a small list of known install folders. That misses Node.js version managers and their shims — notably **fnm**, which injects a per-shell temporary folder only into interactive PowerShell sessions. As a result, an OpenCode CLI (or another npm-installed harness) and even Node.js/npm can be reported as "not installed" while they work in the user's terminal.
 
-This proposal asks to teach the Windows install-folder discovery about the common version managers (fnm, nvm-windows, the official Node installer's folder, Volta, Bun, pnpm and mise), to refresh that discovery before starting an install, and to correct the OpenCode Windows install command to the current OpenCode 2 package while keeping OpenCode 1.x fully supported.
+This proposal asks to teach the Windows install-folder discovery about the common version managers (fnm, nvm-windows, the official Node installer's folder, Bun, pnpm and mise), to refresh that discovery before starting an install, and to correct the OpenCode Windows install command to the current OpenCode 2 package while keeping OpenCode 1.x fully supported.
 
 ## Problem
 
@@ -18,7 +18,7 @@ Why this happens:
 
 1. **The app looks for `opencode` on its own process `PATH`.** It is not looking for a specific npm package, so the binary itself is not the issue.
 2. **Version managers set up `PATH` per shell, not system-wide.** fnm, for example, adds `%LOCALAPPDATA%\fnm_multishells\<pid>_<stamp>` to the current terminal session through the PowerShell profile. A desktop app launched from the Start menu inherits the Explorer environment, which has neither that temporary folder nor the stable fnm install folder.
-3. **The existing Windows fallback folders do not include version managers.** They cover the npm prefix from `.npmrc`, `%APPDATA%\npm`, Cursor, Antigravity and Gemini, but not fnm, nvm-windows, Volta, Bun, pnpm or mise.
+3. **The existing Windows fallback folders do not include version managers.** They cover the npm prefix from `.npmrc`, `%APPDATA%\npm`, Cursor, Antigravity and Gemini, but not fnm, nvm-windows, Bun, pnpm or mise.
 4. **The Install button checks `npm` on the same incomplete `PATH`.** When it cannot find `npm`, it returns `needsNode: true` and shows the "install Node.js" message.
 5. **The OpenCode Windows install command is outdated.** It still offers `npm install -g opencode-ai`, which serves OpenCode 1.x, while current OpenCode is 2.x and installs from `@opencode/cli`.
 
@@ -32,10 +32,22 @@ Extend the Windows install-directory list used by harness detection and spawning
 
 - **fnm** — the active default version folder (or highest installed version when no default alias exists);
 - **nvm-windows and the official Node installer** — the active Node symlink (`NVM_SYMLINK`, default `%ProgramFiles%\nodejs`);
-- **Volta** — its shim folder;
 - **Bun** — its global bin folder;
 - **pnpm** — its global bin folder, checking both `<root>\bin` (pnpm 12) and `<root>` (older layouts);
-- **mise** — the highest installed Node version folder, and its shims folder only when it contains native `.exe` shims.
+- **mise** — the folder of the Node version mise uses globally, asked from mise itself (`mise where node`, run from the user's home folder), falling back to the highest installed version when mise can't answer; and its shims folder only when it contains native `.exe` shims.
+
+#### The rule: the Node the terminal would use
+
+For each version manager the app adds **one** Node version: the one a new terminal would use by default. That's the same rule macOS and Linux already follow, where the app takes its `PATH` from the user's login shell.
+
+| Manager | The version the app uses | How it's found |
+|---|---|---|
+| fnm | the default (`fnm default <v>`) | the `aliases\default` junction; the highest installed version when there's no default |
+| nvm-windows | the active one (`nvm use <v>`) | the `NVM_SYMLINK` folder |
+| mise | the global one (`mise use -g node@<v>`) | `mise where node`; the highest installed version when mise can't answer |
+| official Node installer | the only one | `%ProgramFiles%\nodejs` |
+
+A harness installed only under a version that isn't the default is **not** detected, exactly as in the user's terminal. Example: with fnm's default on Node 26 and Pi installed while Node 24 was active, `pi` isn't found in a new terminal and isn't found by the app. Making 24 the default (`fnm default 24`), or installing Pi again under 26, fixes both. Looking for harnesses in every installed version is described under [Future work](#future-work).
 
 Only folders that exist are appended to the app's `PATH`, after the user's existing `PATH`, with the same case-insensitive deduplication already used today. Ephemeral per-shell folders such as `fnm_multishells` are intentionally not used.
 
@@ -70,11 +82,19 @@ Existing OpenCode 1.x installations remain detected and run through the existing
 - Detecting standalone archives that the user unpacked in an arbitrary folder without putting them on `PATH`.
 - **asdf** — it has no native Windows support (including the Go rewrite, 0.16+). Its shims are extensionless bash scripts: the app's `which` looks for `PATHEXT` extensions and does not find them, and Windows cannot execute them. macOS and Linux already cover asdf through the login shell, so `~/.asdf/shims` is deliberately not included even "just to test".
 - **mise `file` shim mode** — those shims are `.cmd` files that call `mise x -- %*`; `shimTarget` does not recognize that form and `spawnable` would send them through `cmd.exe`, which refuses multi-line arguments. Native `.exe`/`hardlink`/`symlink` shims work. A `MISE_SHIMS_DIR` moved via mise's global TOML config (rather than the environment variable) is also not read in this first version.
-- Reading mise's TOML config to pick the exact globally selected tool version; the highest installed Node version is used instead.
+- **Harnesses installed under a Node version that isn't the default** — see [the rule](#the-rule-the-node-the-terminal-would-use) and [Future work](#future-work).
+- **Volta** — see [Volta](#volta-explored-not-included).
 
-## Known limitations
+## Volta: explored, not included
 
-- **Volta-installed global CLIs can be found but not always run.** For a package installed globally through Volta, Volta writes a `.cmd` shim in `Volta\bin` that runs `volta run %~n0 %*`. `shimTarget` does not recognize that form, so `spawnable` falls back to `cmd.exe`, which refuses an argument with line breaks, and a harness prompt usually has some. Volta's own `node.exe`/`npm.exe` shims are native and work. This already happens today, because Volta's installer puts `Volta\bin` on the `PATH`; this change does not cause it, it only makes it visible. It is left out to keep this change small. A follow-up would teach `shimTarget` to turn `volta run <name> %*` into a direct call to `volta.exe run <name> <args>`.
+Volta is **not** part of this change. Its folders aren't added, and the app's behaviour with Volta is the same as today: if Volta's installer put `%LOCALAPPDATA%\Volta\bin` on the `PATH`, the app finds CLIs installed through Volta there. Their shims are `.cmd` files (`volta run %~n0 %*`), so the app runs them through `cmd.exe`, with each argument escaped, and refuses an argument with line breaks. A harness prompt usually has some.
+
+A fix was explored on the author's fork (branch `feat/windows-volta`, CI branch `ci/windows-volta`), and it showed that the problem is in Volta itself:
+
+1. Running `volta.exe run <name> <args>` directly, instead of the `.cmd`, looked like the fix. CI on real Windows showed that `volta.exe` starts the tool through `cmd.exe /C` on Windows. A three-line argument arrived as its first line only, `%PATH%` was expanded, `&` and `^` disappeared, and `|` or `<>` made `cmd.exe` fail. Silently cutting a prompt, or letting `cmd.exe` interpret what a person typed, is worse than refusing it.
+2. Making that path safe meant refusing, before starting the process, any argument with a line break or with `& | < > ^ % " ' ! ( )`. CI proved it safe: every such argument was refused, and an injection canary (`x & echo INJECTED> …`) never ran. But almost every real prompt has one of those characters, so that's more restrictive than today's behaviour, not less.
+
+A real fix would bypass `volta run`: read which Node and package Volta pinned for the tool and start that `node.exe` with the package's script, as the app already does for npm shims. That depends on Volta's internal file layout, so it's left for a discussion with the maintainer.
 
 ## Backwards compatibility
 
@@ -85,6 +105,7 @@ The app already supports both OpenCode major versions: detection reads `--versio
 The discovered folders are added to the app's own `PATH`, not to a per-harness setting, so the change is general:
 
 - **Every npm-installed harness** (Codex, Pi, Cline, GitHub Copilot, OpenCode) installed under fnm, mise, pnpm, nvm-windows or Bun is detected and run. Validation installed Pi through the app's Install button, under fnm, and saw it detected without a restart.
+- **The setup wizard** (first run) checks the harnesses through the same detection as Settings, so it finds the same harnesses.
 - **The Install button** finds `npm` for every npm harness, and the PowerShell installer it opens inherits the same `PATH`.
 - **Agent commands on *This PC*** run with the app's environment (see `docs/windows.md`), so an agent running `node`, `npm` or `npx` in a project now finds the version manager's Node even when Tucano was started from the Start menu. This is intended, but it is a visible behaviour change: before, those commands only worked if Node was on the Windows `PATH`.
 - Harnesses with their own installers and fixed folders (Claude Code, Cursor, Antigravity) are unaffected.
@@ -92,14 +113,17 @@ The discovered folders are added to the app's own `PATH`, not to a per-harness s
 ## Alternatives considered
 
 - **Run the user's login shell/PowerShell profile to obtain `PATH`.** This would mimic the terminal, but starting a profile on every check is slow, can run arbitrary profile scripts, and does not fit the current Windows design where the app deliberately does not adopt the login shell.
-- **Call `fnm env` or `fnm list` to find Node.** This requires finding `fnm` first and spawning a process during detection. Reading the known fnm folders is simpler and keeps detection filesystem-only.
+- **Call `fnm env` or `fnm list` to find Node.** This requires finding `fnm` first and spawning a process during detection. Reading the known fnm folders is simpler and keeps detection filesystem-only, and fnm's `aliases\default` folder already is the default version.
+- **Read mise's config files to find its global Node version.** The value can be `"22"`, `"lts"`, `"latest"`, `"prefix:22"` or a list, and can come from `config.toml`, `MISE_GLOBAL_CONFIG_FILE`, `.tool-versions` or `MISE_NODE_VERSION`. Matching that would mean reimplementing mise's resolution. Asking `mise where node` is the one place where this change starts a process during detection; it's bounded (3 s timeout, answer cached for 60 s) and falls back to the highest installed version.
+- **Look for harnesses in every installed Node version.** See [Future work](#future-work).
 - **Read mise's internal shim mode marker.** Inspecting whether the shims folder contains a `.exe` is simpler than depending on an internal `.mode` file, and naturally excludes `file` mode.
 - **Only special-case OpenCode.** Detecting the runtime directories benefits every npm-installed harness and fixes the Node.js check at the same time, with no extra per-harness logic.
 
 ## Risks and trade-offs
 
-- **Multiple Node installations:** picking the fnm default alias (or highest installed version) may differ from what a specific terminal project uses via `.node-version`. For a desktop app, the default Node is the reasonable choice.
-- **mise Node version:** the highest installed version under `installs\node` may not be the version selected as global in `~/.config/mise/config.toml`; the app does not read mise's TOML config.
+- **Multiple Node installations:** the app uses the default version (fnm's default alias, nvm-windows' active version, mise's global one), which may differ from what a project pins via `.node-version` or a project `mise.toml`. For a desktop app, the default Node is the reasonable choice, and it's what a new terminal uses.
+- **mise fallback:** when `mise.exe` can't be found or doesn't answer, the highest installed version is used, which may not be the global one. `mise.exe` is looked for on `PATH` and in the PowerShell installer's default `~\.local\bin`.
+- **A process during detection:** `mise where node` can block detection for up to 3 s when mise is slow, at most once a minute.
 - **Stale shims:** if a global CLI also exists in `%APPDATA%\npm` and under fnm, one of them wins by `PATH` order. The chosen order is documented and deterministic.
 - **pnpm 12 layout:** global shims moved under `<root>\bin`; adding both `<root>\bin` and `<root>` covers both layouts, and the real pnpm shim format is tested.
 - **Folder assumptions:** version-manager layouts can change. Resolution failures should degrade silently to today's behaviour (CLI reported as not installed), never break detection.
@@ -108,8 +132,29 @@ The discovered folders are added to the app's own `PATH`, not to a per-harness s
 
 1. Is the proposed Windows-only scope acceptable, or should the same discovery logic be shared with other platforms?
 2. Should new OpenCode installations from the app point to `@opencode/cli` (2.x) while keeping 1.x supported, as proposed?
-3. Is the proposed folder list (fnm, nvm-windows/official Node, Volta, Bun, pnpm, mise) the right set for a first change, or should it be narrowed?
-4. Is filesystem inspection of version-manager folders preferred over invoking the version managers themselves?
+3. Is the proposed folder list (fnm, nvm-windows/official Node, Bun, pnpm, mise) the right set for a first change, or should it be narrowed?
+4. Is filesystem inspection of version-manager folders preferred over invoking the version managers themselves? This change does both: filesystem only, except `mise where node`.
+5. Is Volta worth a follow-up that bypasses `volta run` (see [Volta](#volta-explored-not-included))?
+6. Is detecting harnesses under non-default Node versions worth designing for every OS (see [Future work](#future-work))?
+
+## Future work
+
+**Harnesses installed under a Node version that isn't the default.** With fnm's default on Node 26 and Pi installed under Node 24, neither the terminal nor the app finds Pi. The app could look for harnesses in every installed version:
+
+- the default version first on `PATH`, so `node`, `npm` and the Install button keep using it;
+- the other versions after it, only so harnesses that exist only there are found;
+- each harness still runs with its own Node: for an npm shim the app already prefers the `node.exe` in the shim's own folder (`shimTarget` in `platform.ts`), so Pi would run on Node 24;
+- if the same harness is in two versions, the one in the default version wins.
+
+Second-order effects: commands a harness starts (`node`, `npx`, an MCP server) would use the default version, not the harness's.
+
+It's not in this change because it goes beyond what the user's terminal does. The app would find harnesses the terminal can't, and Windows would behave differently from macOS and Linux, where the app takes the login shell's `PATH`. It's only worth doing for every OS at once.
+
+## Related work
+
+- [#24](https://github.com/eduwxyz/tucano/pull/24) introduced `withInstallDirs` to find CLIs in their install folders when the `PATH` lacks them, refreshed on each detection. This change adds the version managers' folders to the same list.
+- [#924](https://github.com/eduwxyz/tucano/pull/924) added user-level npm prefixes (including `NPM_CONFIG_PREFIX` on Windows) to the same helper. Those folders stay ahead of the version-manager folders.
+- [#707](https://github.com/eduwxyz/tucano/pull/707) moved the Docker image from `opencode-ai` 1.x to OpenCode 2, which this change does for the Windows Install button.
 
 ## How we will know it works
 
@@ -118,6 +163,7 @@ The discovered folders are added to the app's own `PATH`, not to a per-harness s
   - Clicking Install for another npm harness opens the PowerShell installer instead of the Node.js warning.
 - The other supported managers are covered by discovery tests for their default and env-overridden folders, including pnpm's `<root>\bin` and mise's native shim rule.
 - A throwaway Windows CI matrix in the author's fork installs each manager for real and checks discovery and shim execution with an Explorer-like `PATH`; results are in [`validation.md`](validation.md).
+- The same CI proves [the rule](#the-rule-the-node-the-terminal-would-use) for fnm, nvm-windows and mise: with Node 22 as the default and 24 also installed, a CLI installed only under 24 is not found, and once installed under 22 it's found and runs on Node 22. For mise, the global 22 wins over the higher 24, and the highest version is used only when mise can't answer.
 - Existing OpenCode 1.x detection and execution tests keep passing.
 - `withInstallDirs` unit tests cover fnm, the additional managers, deduplication and non-Windows behaviour.
 - `npm run typecheck` and `npm test` pass on Windows.

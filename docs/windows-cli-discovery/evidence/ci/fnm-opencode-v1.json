@@ -1,6 +1,6 @@
 {
   "scenario": "fnm-opencode-v1",
-  "startedAt": "2026-12-21T00:12:58.980Z",
+  "startedAt": "2026-12-21T18:50:06.847Z",
   "platform": "win32",
   "evidencePath": "D:\\a\\tucano\\tucano\\evidence\\fnm-opencode-v1.json",
   "env": {
@@ -13,7 +13,13 @@
     "TUCANO_E2E_EXPECT_SHIMS": "",
     "TUCANO_E2E_PATH_ENTRY": "",
     "TUCANO_E2E_INSTALLER_PATH": "",
-    "TUCANO_E2E_KNOWN_CMD_SHIM": ""
+    "TUCANO_E2E_EXPECT_ECHO": "",
+    "TUCANO_E2E_EXPECT_NODE_VERSION": "",
+    "TUCANO_E2E_RULE_PREFERRED": "",
+    "TUCANO_E2E_RULE_OTHERS": "",
+    "TUCANO_E2E_RULE_INSTALLED": "",
+    "TUCANO_E2E_RULE_FALLBACK": "",
+    "TUCANO_E2E_PHASE": ""
   },
   "initialPath": "C:\\Windows\\System32;C:\\Windows",
   "finalPath": "C:\\Windows\\System32;C:\\Windows;C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default",
@@ -22,15 +28,15 @@
     "C:\\Windows",
     "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default"
   ],
+  "versions": {
+    "node": "v24.24.0",
+    "npm": "11.21.3"
+  },
   "found": {
     "node": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default\\node.exe",
     "npm": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default\\npm.cmd",
     "tucano-echo": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default\\tucano-echo.cmd",
     "opencode": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default\\opencode.cmd"
-  },
-  "versions": {
-    "node": "v24.24.0",
-    "npm": "11.21.3"
   },
   "echo": {
     "shim": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default\\tucano-echo.cmd",
@@ -38,12 +44,66 @@
       "file": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default\\node.exe",
       "args": [
         "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default\\node_modules\\tucano-echo-cli\\cli.js",
-        "linha 1\nlinha 2",
-        "--flag"
+        "linha 1\nlinha 2\r\nlinha 3",
+        "diz \"olá\"",
+        "dois espaços",
+        "ação",
+        "%PATH%",
+        "^",
+        "&",
+        "|",
+        "<>",
+        "--version",
+        "--node",
+        "--help",
+        "--",
+        "x & echo INJECTED> \"%TEMP%\\tucano-canary.txt\""
       ],
       "verbatim": false
     },
-    "stdout": "[\"linha 1\\nlinha 2\",\"--flag\"]"
+    "stdout": "{\"args\":[\"linha 1\\nlinha 2\\r\\nlinha 3\",\"diz \\\"olá\\\"\",\"dois espaços\",\"ação\",\"%PATH%\",\"^\",\"&\",\"|\",\"<>\",\"--version\",\"--node\",\"--help\",\"--\",\"x & echo INJECTED> \\\"%TEMP%\\\\tucano-canary.txt\\\"\"],\"version\":\"v24.24.0\",\"execPath\":\"C:\\\\Users\\\\runneradmin\\\\AppData\\\\Roaming\\\\fnm\\\\aliases\\\\default\\\\node.exe\"}",
+    "parsed": {
+      "args": [
+        "linha 1\nlinha 2\r\nlinha 3",
+        "diz \"olá\"",
+        "dois espaços",
+        "ação",
+        "%PATH%",
+        "^",
+        "&",
+        "|",
+        "<>",
+        "--version",
+        "--node",
+        "--help",
+        "--",
+        "x & echo INJECTED> \"%TEMP%\\tucano-canary.txt\""
+      ],
+      "version": "v24.24.0",
+      "execPath": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default\\node.exe"
+    },
+    "expectedArgs": [
+      "linha 1\nlinha 2\r\nlinha 3",
+      "diz \"olá\"",
+      "dois espaços",
+      "ação",
+      "%PATH%",
+      "^",
+      "&",
+      "|",
+      "<>",
+      "--version",
+      "--node",
+      "--help",
+      "--",
+      "x & echo INJECTED> \"%TEMP%\\tucano-canary.txt\""
+    ]
+  },
+  "canary": {
+    "arg": "x & echo INJECTED> \"%TEMP%\\tucano-canary.txt\"",
+    "path": "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\tc-F8LWkJ\\tucano-canary.txt",
+    "exists": false,
+    "ranEcho": true
   },
   "opencode": {
     "shim": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default\\opencode.cmd",

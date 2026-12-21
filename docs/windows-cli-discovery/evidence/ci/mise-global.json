@@ -1,0 +1,163 @@
+{
+  "scenario": "mise-global",
+  "startedAt": "2026-12-21T18:50:06.983Z",
+  "platform": "win32",
+  "evidencePath": "D:\\a\\tucano\\tucano\\evidence\\mise-global.json",
+  "env": {
+    "TUCANO_E2E_EXPECT_DIR": "C:\\Users\\runneradmin\\AppData\\Local\\mise\\installs\\node\\22.24.0",
+    "TUCANO_E2E_EXPECT_NPM_DIR": "C:\\Users\\runneradmin\\AppData\\Local\\mise\\installs\\node\\22.24.0",
+    "TUCANO_E2E_EXPECT_NODE_DIR": "C:\\Users\\runneradmin\\AppData\\Local\\mise\\installs\\node\\22.24.0",
+    "TUCANO_E2E_EXPECT_OPENCODE_DIR": "",
+    "TUCANO_E2E_OPENCODE_MAJOR": "",
+    "TUCANO_E2E_SHIMS_DIR": "",
+    "TUCANO_E2E_EXPECT_SHIMS": "",
+    "TUCANO_E2E_PATH_ENTRY": "",
+    "TUCANO_E2E_INSTALLER_PATH": "",
+    "TUCANO_E2E_EXPECT_ECHO": "present",
+    "TUCANO_E2E_EXPECT_NODE_VERSION": "22.24.0",
+    "TUCANO_E2E_RULE_PREFERRED": "22.24.0",
+    "TUCANO_E2E_RULE_OTHERS": "24.24.0",
+    "TUCANO_E2E_RULE_INSTALLED": "22.24.0",
+    "TUCANO_E2E_RULE_FALLBACK": "0",
+    "TUCANO_E2E_PHASE": "after"
+  },
+  "initialPath": "C:\\Windows\\System32;C:\\Windows",
+  "finalPath": "C:\\Windows\\System32;C:\\Windows;C:\\Users\\runneradmin\\.local\\bin;C:\\Users\\runneradmin\\AppData\\Local\\mise\\installs\\node\\22.24.0;C:\\Users\\runneradmin\\AppData\\Local\\mise\\shims",
+  "pathEntries": [
+    "C:\\Windows\\System32",
+    "C:\\Windows",
+    "C:\\Users\\runneradmin\\.local\\bin",
+    "C:\\Users\\runneradmin\\AppData\\Local\\mise\\installs\\node\\22.24.0",
+    "C:\\Users\\runneradmin\\AppData\\Local\\mise\\shims"
+  ],
+  "versions": {
+    "node": "v22.24.0",
+    "npm": "10.9.9"
+  },
+  "found": {
+    "node": "C:\\Users\\runneradmin\\AppData\\Local\\mise\\installs\\node\\22.24.0\\node.exe",
+    "npm": "C:\\Users\\runneradmin\\AppData\\Local\\mise\\installs\\node\\22.24.0\\npm.cmd",
+    "tucano-echo": "C:\\Users\\runneradmin\\AppData\\Local\\mise\\installs\\node\\22.24.0\\tucano-echo.cmd"
+  },
+  "echo": {
+    "shim": "C:\\Users\\runneradmin\\AppData\\Local\\mise\\installs\\node\\22.24.0\\tucano-echo.cmd",
+    "spawn": {
+      "file": "C:\\Users\\runneradmin\\AppData\\Local\\mise\\installs\\node\\22.24.0\\node.exe",
+      "args": [
+        "C:\\Users\\runneradmin\\AppData\\Local\\mise\\installs\\node\\22.24.0\\node_modules\\tucano-echo-cli\\cli.js",
+        "linha 1\nlinha 2\r\nlinha 3",
+        "diz \"olá\"",
+        "dois espaços",
+        "ação",
+        "%PATH%",
+        "^",
+        "&",
+        "|",
+        "<>",
+        "--version",
+        "--node",
+        "--help",
+        "--",
+        "x & echo INJECTED> \"%TEMP%\\tucano-canary.txt\""
+      ],
+      "verbatim": false
+    },
+    "stdout": "{\"args\":[\"linha 1\\nlinha 2\\r\\nlinha 3\",\"diz \\\"olá\\\"\",\"dois espaços\",\"ação\",\"%PATH%\",\"^\",\"&\",\"|\",\"<>\",\"--version\",\"--node\",\"--help\",\"--\",\"x & echo INJECTED> \\\"%TEMP%\\\\tucano-canary.txt\\\"\"],\"version\":\"v22.24.0\",\"execPath\":\"C:\\\\Users\\\\runneradmin\\\\AppData\\\\Local\\\\mise\\\\installs\\\\node\\\\22.24.0\\\\node.exe\"}",
+    "parsed": {
+      "args": [
+        "linha 1\nlinha 2\r\nlinha 3",
+        "diz \"olá\"",
+        "dois espaços",
+        "ação",
+        "%PATH%",
+        "^",
+        "&",
+        "|",
+        "<>",
+        "--version",
+        "--node",
+        "--help",
+        "--",
+        "x & echo INJECTED> \"%TEMP%\\tucano-canary.txt\""
+      ],
+      "version": "v22.24.0",
+      "execPath": "C:\\Users\\runneradmin\\AppData\\Local\\mise\\installs\\node\\22.24.0\\node.exe"
+    },
+    "expectedArgs": [
+      "linha 1\nlinha 2\r\nlinha 3",
+      "diz \"olá\"",
+      "dois espaços",
+      "ação",
+      "%PATH%",
+      "^",
+      "&",
+      "|",
+      "<>",
+      "--version",
+      "--node",
+      "--help",
+      "--",
+      "x & echo INJECTED> \"%TEMP%\\tucano-canary.txt\""
+    ]
+  },
+  "canary": {
+    "arg": "x & echo INJECTED> \"%TEMP%\\tucano-canary.txt\"",
+    "path": "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\tc-J9HxfE\\tucano-canary.txt",
+    "exists": false,
+    "ranEcho": true
+  },
+  "rule": {
+    "preferred": "22.24.0",
+    "otherInstalled": [
+      "24.24.0"
+    ],
+    "installedIn": "22.24.0",
+    "expected": {
+      "echo": "present",
+      "dir": "C:\\Users\\runneradmin\\AppData\\Local\\mise\\installs\\node\\22.24.0",
+      "node": "22.24.0"
+    },
+    "found": {
+      "echo": "C:\\Users\\runneradmin\\AppData\\Local\\mise\\installs\\node\\22.24.0\\tucano-echo.cmd",
+      "node": "v22.24.0",
+      "echoVersion": "v22.24.0",
+      "echoExecPath": "C:\\Users\\runneradmin\\AppData\\Local\\mise\\installs\\node\\22.24.0\\node.exe"
+    },
+    "fallback": false,
+    "phases": [
+      {
+        "phase": "before",
+        "installedIn": "24.24.0",
+        "expected": {
+          "echo": "absent",
+          "dir": null,
+          "node": "22.24.0"
+        },
+        "found": {
+          "echo": null,
+          "node": "v22.24.0",
+          "echoVersion": null,
+          "echoExecPath": null
+        },
+        "fallback": false
+      },
+      {
+        "phase": "after",
+        "installedIn": "22.24.0",
+        "expected": {
+          "echo": "present",
+          "dir": "C:\\Users\\runneradmin\\AppData\\Local\\mise\\installs\\node\\22.24.0",
+          "node": "22.24.0"
+        },
+        "found": {
+          "echo": "C:\\Users\\runneradmin\\AppData\\Local\\mise\\installs\\node\\22.24.0\\tucano-echo.cmd",
+          "node": "v22.24.0",
+          "echoVersion": "v22.24.0",
+          "echoExecPath": "C:\\Users\\runneradmin\\AppData\\Local\\mise\\installs\\node\\22.24.0\\node.exe"
+        },
+        "fallback": false
+      }
+    ]
+  },
+  "ok": true
+}
