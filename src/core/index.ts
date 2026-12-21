@@ -91,7 +91,7 @@ import { Vault } from './vault'
 import { COFRE, pageOrigin } from '../shared/vault'
 import { Browser, BROWSER_OWNER, browserTools, CHAT_ONLY_BROWSER_TOOLS, laneOf, type BrowserHost } from './browser'
 import { downloadsFolder } from './downloads'
-import { findOnPath, isWin, loginShell, onPath, openWindowsConsole, osOf, shellCommand, terminalCommand } from './platform'
+import { findOnPath, isWin, loginShell, onPath, openWindowsConsole, osOf, shellCommand, terminalCommand, withInstallDirs } from './platform'
 import { ChromeBrowsers, hasChrome } from './chrome'
 import { checkFolder, Computers, dockerMissing, folderName, lentWhereTheyAre, noDocker, type Shooter } from './computer'
 import { Memories } from './memory'
@@ -4976,6 +4976,8 @@ const api: Handlers = {
 // An installer in a terminal the person sees: its progress, its questions and its
 // errors stay theirs. Detection picks the program up once it lands.
 function installer(command: string): { opened: boolean; command: string; needsNode?: boolean } {
+  // Node or a CLI may have been installed while the app was open; check the install folders again.
+  process.env['PATH'] = withInstallDirs(process.env['PATH'] ?? '')
   // An npm package needs Node.js first; without it the command would only fail.
   if (/^npm\s/.test(command) && !findOnPath('npm')) return { opened: false, command, needsNode: true }
   if (isWin) {
