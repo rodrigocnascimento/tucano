@@ -372,6 +372,72 @@ describe('folders the CLIs install into', () => {
     expect(withInstallDirs('/a', 'windows', home, withLocal, exists, () => undefined, () => [])).toBe(['/a', nvm, bun, join(pnpm, 'bin'), pnpm].join(delimiter))
   })
 
+  it('adds the newest mise Node folder on Windows', () => {
+    const local = join(home, 'AppData', 'Local')
+    const withLocal = { ...env, LOCALAPPDATA: local }
+    const versionsRoot = join(local, 'mise', 'installs', 'node')
+    const node = join(versionsRoot, '24.1.0')
+    const old = join(versionsRoot, '9.0.0')
+    const exists = (p: string) => p === node || p === join(node, 'node.exe') || p === old || p === join(old, 'node.exe')
+    const list = (p: string) => {
+      if (p !== versionsRoot) throw new Error('ENOENT')
+      return ['latest', '9.0.0', '24.1.0', '25.0.0']
+    }
+    expect(withInstallDirs('/a', 'windows', home, withLocal, exists, () => undefined, list)).toBe(['/a', node].join(delimiter))
+  })
+
+  it('uses MISE_DATA_DIR and XDG_DATA_HOME for mise', () => {
+    const local = join(home, 'AppData', 'Local')
+    const withLocal = { ...env, LOCALAPPDATA: local }
+    const custom = join(home, 'mise-data')
+    const xdg = join(home, 'xdg')
+    const customNode = join(custom, 'installs', 'node', '22.14.0')
+    const xdgNode = join(xdg, 'mise', 'installs', 'node', '24.0.0')
+    const exists = (p: string) => p === customNode || p === join(customNode, 'node.exe') || p === xdgNode || p === join(xdgNode, 'node.exe')
+    const list = (p: string) => {
+      if (p === join(custom, 'installs', 'node')) return ['22.14.0']
+      if (p === join(xdg, 'mise', 'installs', 'node')) return ['24.0.0']
+      throw new Error('ENOENT')
+    }
+    expect(withInstallDirs('/a', 'windows', home, { ...withLocal, MISE_DATA_DIR: custom }, exists, () => undefined, list)).toBe(['/a', customNode].join(delimiter))
+    expect(withInstallDirs('/a', 'windows', home, { ...withLocal, XDG_DATA_HOME: xdg }, exists, () => undefined, list)).toBe(['/a', xdgNode].join(delimiter))
+  })
+
+  it('adds mise shims only when the folder has native .exe shims', () => {
+    const local = join(home, 'AppData', 'Local')
+    const withLocal = { ...env, LOCALAPPDATA: local }
+    const shims = join(local, 'mise', 'shims')
+    const exists = (p: string) => p === shims
+    const list = (p: string) => {
+      if (p === shims) return ['opencode.exe', '.mode']
+      throw new Error('ENOENT')
+    }
+    expect(withInstallDirs('/a', 'windows', home, withLocal, exists, () => undefined, list)).toBe(['/a', shims].join(delimiter))
+
+    const customShims = join(home, 'my-shims')
+    const customExists = (p: string) => p === customShims
+    const customList = (p: string) => {
+      if (p === customShims) return ['opencode.exe']
+      throw new Error('ENOENT')
+    }
+    expect(withInstallDirs('/a', 'windows', home, { ...withLocal, MISE_SHIMS_DIR: customShims }, customExists, () => undefined, customList)).toBe(['/a', customShims].join(delimiter))
+  })
+
+  it('skips mise shims that are only .cmd scripts, and ignores an unreadable shims folder', () => {
+    const local = join(home, 'AppData', 'Local')
+    const withLocal = { ...env, LOCALAPPDATA: local }
+    const shims = join(local, 'mise', 'shims')
+    const cmdOnly = (p: string) => {
+      if (p === shims) return ['opencode.cmd', 'opencode']
+      throw new Error('ENOENT')
+    }
+    expect(withInstallDirs('/a', 'windows', home, withLocal, (p) => p === shims, () => undefined, cmdOnly)).toBe('/a')
+    const unreadable = () => {
+      throw new Error('EACCES')
+    }
+    expect(withInstallDirs('/a', 'windows', home, withLocal, (p) => p === shims, () => undefined, unreadable)).toBe('/a')
+  })
+
   it('adds the npm global folder under a user-level prefix on macOS and Linux', () => {
     const npmGlobal = join(home, '.npm-global', 'bin')
     expect(withInstallDirs('/a', 'mac', home, env, (p) => p === npmGlobal)).toBe(['/a', npmGlobal].join(delimiter))
