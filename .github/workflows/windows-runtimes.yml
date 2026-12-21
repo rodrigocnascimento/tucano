@@ -1,0 +1,86 @@
+# Runs the Windows runtime discovery on a real runner: each job installs Node through one
+# version manager (and a local echo CLI globally), then runs the gated test with a minimal
+# Explorer-like PATH. Phased scenarios install the CLI into the preferred runtime in a second
+# setup/test pass. It lives on ci/windows-runtime-matrix only; PRs to upstream keep the normal
+# Windows workflow. Every job uploads evidence/<scenario>.json.
+name: Windows runtime matrix
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ci/windows-runtime-matrix
+
+permissions:
+  contents: read
+
+jobs:
+  runtime:
+    name: ${{ matrix.scenario }}
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scenario: fnm
+          - scenario: fnm-no-alias
+          - scenario: fnm-opencode-v2
+          - scenario: fnm-opencode-v1
+          - scenario: fnm-non-default
+            phased: true
+          - scenario: pnpm
+          - scenario: mise-node
+          - scenario: mise-shims-exe
+          - scenario: mise-shims-file
+          - scenario: mise-global
+            phased: true
+          - scenario: mise-global-fallback
+          - scenario: nvm-windows-with-path
+          - scenario: nvm-windows-without-path
+          - scenario: nvm-windows-non-active
+            phased: true
+          - scenario: bun-with-path
+          - scenario: bun-without-path
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Prepare runtime and global CLI
+        timeout-minutes: 12
+        env:
+          TUCANO_E2E_RUNTIME: ${{ matrix.scenario }}
+          TUCANO_E2E_STAGE: before
+        run: pwsh -NoProfile -File ./scripts/ci/windows-runtimes.ps1
+      - name: Run runtime discovery test
+        timeout-minutes: 10
+        env:
+          TUCANO_E2E_RUNTIME: ${{ matrix.scenario }}
+        run: npx vitest run test/windows-runtimes.e2e.test.ts
+      - name: Install CLI into the preferred runtime
+        if: matrix.phased == true
+        timeout-minutes: 8
+        env:
+          TUCANO_E2E_RUNTIME: ${{ matrix.scenario }}
+          TUCANO_E2E_STAGE: after
+        run: pwsh -NoProfile -File ./scripts/ci/windows-runtimes.ps1
+      - name: Run runtime discovery test after installing the preferred runtime
+        if: matrix.phased == true
+        timeout-minutes: 10
+        env:
+          TUCANO_E2E_RUNTIME: ${{ matrix.scenario }}
+        run: npx vitest run test/windows-runtimes.e2e.test.ts
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-runtime-evidence-${{ matrix.scenario }}
+          path: evidence/${{ matrix.scenario }}.json
+          if-no-files-found: warn
+          retention-days: 7
