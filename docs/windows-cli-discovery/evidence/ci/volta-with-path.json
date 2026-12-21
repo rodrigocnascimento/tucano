@@ -1,0 +1,69 @@
+{
+  "scenario": "volta-with-path",
+  "startedAt": "2026-12-21T00:13:04.829Z",
+  "platform": "win32",
+  "evidencePath": "D:\\a\\tucano\\tucano\\evidence\\volta-with-path.json",
+  "env": {
+    "TUCANO_E2E_EXPECT_DIR": "C:\\Users\\runneradmin\\AppData\\Local\\Volta\\bin",
+    "TUCANO_E2E_EXPECT_NPM_DIR": "C:\\Program Files\\Volta",
+    "TUCANO_E2E_EXPECT_NODE_DIR": "C:\\Program Files\\Volta",
+    "TUCANO_E2E_EXPECT_OPENCODE_DIR": "",
+    "TUCANO_E2E_OPENCODE_MAJOR": "",
+    "TUCANO_E2E_SHIMS_DIR": "",
+    "TUCANO_E2E_EXPECT_SHIMS": "",
+    "TUCANO_E2E_PATH_ENTRY": "C:\\Users\\runneradmin\\AppData\\Local\\Volta\\bin",
+    "TUCANO_E2E_INSTALLER_PATH": "C:\\Program Files\\Volta",
+    "TUCANO_E2E_KNOWN_CMD_SHIM": "1"
+  },
+  "initialPath": "C:\\Program Files\\Volta;C:\\Users\\runneradmin\\AppData\\Local\\Volta\\bin;C:\\Windows\\System32;C:\\Windows",
+  "finalPath": "C:\\Program Files\\Volta;C:\\Users\\runneradmin\\AppData\\Local\\Volta\\bin;C:\\Windows\\System32;C:\\Windows",
+  "pathEntries": [
+    "C:\\Program Files\\Volta",
+    "C:\\Users\\runneradmin\\AppData\\Local\\Volta\\bin",
+    "C:\\Windows\\System32",
+    "C:\\Windows"
+  ],
+  "found": {
+    "node": "C:\\Program Files\\Volta\\node.exe",
+    "npm": "C:\\Program Files\\Volta\\npm.exe",
+    "tucano-echo": "C:\\Users\\runneradmin\\AppData\\Local\\Volta\\bin\\tucano-echo.cmd"
+  },
+  "versions": {
+    "node": "v24.24.0",
+    "npm": "11.21.3"
+  },
+  "knownLimitation": {
+    "kind": "volta-cmd-shim",
+    "shim": "C:\\Users\\runneradmin\\AppData\\Local\\Volta\\bin\\tucano-echo.cmd",
+    "shimText": "@echo off\nvolta run %~n0 %*\n",
+    "singleArgSpawn": {
+      "file": "C:\\Windows\\system32\\cmd.exe",
+      "args": [
+        "/d",
+        "/s",
+        "/c",
+        "\"C:\\Users\\runneradmin\\AppData\\Local\\Volta\\bin\\tucano-echo.cmd ^^^\"--flag^^^\"\""
+      ],
+      "verbatim": true
+    },
+    "multilineRefused": "C:\\Users\\runneradmin\\AppData\\Local\\Volta\\bin\\tucano-echo.cmd is a script that cmd.exe would run, and cmd.exe can't take an argument with line breaks"
+  },
+  "echo": {
+    "shim": "C:\\Users\\runneradmin\\AppData\\Local\\Volta\\bin\\tucano-echo.cmd",
+    "spawn": {
+      "file": "C:\\Windows\\system32\\cmd.exe",
+      "args": [
+        "/d",
+        "/s",
+        "/c",
+        "\"C:\\Users\\runneradmin\\AppData\\Local\\Volta\\bin\\tucano-echo.cmd ^^^\"--flag^^^\"\""
+      ],
+      "verbatim": true
+    }
+  },
+  "withPath": {
+    "entry": "C:\\Users\\runneradmin\\AppData\\Local\\Volta\\bin",
+    "count": 1
+  },
+  "ok": true
+}

@@ -1,0 +1,48 @@
+{
+  "scenario": "bun-without-path",
+  "startedAt": "2026-12-21T00:12:58.028Z",
+  "platform": "win32",
+  "evidencePath": "D:\\a\\tucano\\tucano\\evidence\\bun-without-path.json",
+  "env": {
+    "TUCANO_E2E_EXPECT_DIR": "C:\\Users\\runneradmin\\.bun\\bin",
+    "TUCANO_E2E_EXPECT_NPM_DIR": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default",
+    "TUCANO_E2E_EXPECT_NODE_DIR": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default",
+    "TUCANO_E2E_EXPECT_OPENCODE_DIR": "",
+    "TUCANO_E2E_OPENCODE_MAJOR": "",
+    "TUCANO_E2E_SHIMS_DIR": "",
+    "TUCANO_E2E_EXPECT_SHIMS": "",
+    "TUCANO_E2E_PATH_ENTRY": "",
+    "TUCANO_E2E_INSTALLER_PATH": "",
+    "TUCANO_E2E_KNOWN_CMD_SHIM": ""
+  },
+  "initialPath": "C:\\Windows\\System32;C:\\Windows",
+  "finalPath": "C:\\Windows\\System32;C:\\Windows;C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default;C:\\Users\\runneradmin\\.bun\\bin",
+  "pathEntries": [
+    "C:\\Windows\\System32",
+    "C:\\Windows",
+    "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default",
+    "C:\\Users\\runneradmin\\.bun\\bin"
+  ],
+  "found": {
+    "node": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default\\node.exe",
+    "npm": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default\\npm.cmd",
+    "tucano-echo": "C:\\Users\\runneradmin\\.bun\\bin\\tucano-echo.exe"
+  },
+  "versions": {
+    "node": "v24.24.0",
+    "npm": "11.21.3"
+  },
+  "echo": {
+    "shim": "C:\\Users\\runneradmin\\.bun\\bin\\tucano-echo.exe",
+    "spawn": {
+      "file": "C:\\Users\\runneradmin\\.bun\\bin\\tucano-echo.exe",
+      "args": [
+        "linha 1\nlinha 2",
+        "--flag"
+      ],
+      "verbatim": false
+    },
+    "stdout": "[\"linha 1\\nlinha 2\",\"--flag\"]"
+  },
+  "ok": true
+}

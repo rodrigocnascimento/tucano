@@ -1,0 +1,48 @@
+{
+  "scenario": "fnm-no-alias",
+  "startedAt": "2026-12-21T00:13:07.823Z",
+  "platform": "win32",
+  "evidencePath": "D:\\a\\tucano\\tucano\\evidence\\fnm-no-alias.json",
+  "env": {
+    "TUCANO_E2E_EXPECT_DIR": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\node-versions\\v24.24.0\\installation",
+    "TUCANO_E2E_EXPECT_NPM_DIR": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\node-versions\\v24.24.0\\installation",
+    "TUCANO_E2E_EXPECT_NODE_DIR": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\node-versions\\v24.24.0\\installation",
+    "TUCANO_E2E_EXPECT_OPENCODE_DIR": "",
+    "TUCANO_E2E_OPENCODE_MAJOR": "",
+    "TUCANO_E2E_SHIMS_DIR": "",
+    "TUCANO_E2E_EXPECT_SHIMS": "",
+    "TUCANO_E2E_PATH_ENTRY": "",
+    "TUCANO_E2E_INSTALLER_PATH": "",
+    "TUCANO_E2E_KNOWN_CMD_SHIM": ""
+  },
+  "initialPath": "C:\\Windows\\System32;C:\\Windows",
+  "finalPath": "C:\\Windows\\System32;C:\\Windows;C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\node-versions\\v24.24.0\\installation",
+  "pathEntries": [
+    "C:\\Windows\\System32",
+    "C:\\Windows",
+    "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\node-versions\\v24.24.0\\installation"
+  ],
+  "found": {
+    "node": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\node-versions\\v24.24.0\\installation\\node.exe",
+    "npm": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\node-versions\\v24.24.0\\installation\\npm.cmd",
+    "tucano-echo": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\node-versions\\v24.24.0\\installation\\tucano-echo.cmd"
+  },
+  "versions": {
+    "node": "v24.24.0",
+    "npm": "11.21.3"
+  },
+  "echo": {
+    "shim": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\node-versions\\v24.24.0\\installation\\tucano-echo.cmd",
+    "spawn": {
+      "file": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\node-versions\\v24.24.0\\installation\\node.exe",
+      "args": [
+        "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\node-versions\\v24.24.0\\installation\\node_modules\\tucano-echo-cli\\cli.js",
+        "linha 1\nlinha 2",
+        "--flag"
+      ],
+      "verbatim": false
+    },
+    "stdout": "[\"linha 1\\nlinha 2\",\"--flag\"]"
+  },
+  "ok": true
+}

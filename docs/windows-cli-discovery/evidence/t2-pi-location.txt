@@ -1,0 +1,9 @@
+Pi installed by the Install button (install.ps1 run by powershell -NoProfile, from the test app):
+> Get-ChildItem %APPDATA%\fnm\aliases\default\pi*
+pi
+pi.cmd
+pi.ps1
+> %APPDATA%\npm\pi*:
+(none)
+> pi --version (from the fnm folder)
+1.10.0

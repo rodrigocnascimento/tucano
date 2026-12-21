@@ -1,0 +1,61 @@
+{
+  "scenario": "fnm-opencode-v2",
+  "startedAt": "2026-12-21T00:13:04.298Z",
+  "platform": "win32",
+  "evidencePath": "D:\\a\\tucano\\tucano\\evidence\\fnm-opencode-v2.json",
+  "env": {
+    "TUCANO_E2E_EXPECT_DIR": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default",
+    "TUCANO_E2E_EXPECT_NPM_DIR": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default",
+    "TUCANO_E2E_EXPECT_NODE_DIR": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default",
+    "TUCANO_E2E_EXPECT_OPENCODE_DIR": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default",
+    "TUCANO_E2E_OPENCODE_MAJOR": "2",
+    "TUCANO_E2E_SHIMS_DIR": "",
+    "TUCANO_E2E_EXPECT_SHIMS": "",
+    "TUCANO_E2E_PATH_ENTRY": "",
+    "TUCANO_E2E_INSTALLER_PATH": "",
+    "TUCANO_E2E_KNOWN_CMD_SHIM": ""
+  },
+  "initialPath": "C:\\Windows\\System32;C:\\Windows",
+  "finalPath": "C:\\Windows\\System32;C:\\Windows;C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default",
+  "pathEntries": [
+    "C:\\Windows\\System32",
+    "C:\\Windows",
+    "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default"
+  ],
+  "found": {
+    "node": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default\\node.exe",
+    "npm": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default\\npm.cmd",
+    "tucano-echo": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default\\tucano-echo.cmd",
+    "opencode": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default\\opencode.cmd"
+  },
+  "versions": {
+    "node": "v24.24.0",
+    "npm": "11.21.3"
+  },
+  "echo": {
+    "shim": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default\\tucano-echo.cmd",
+    "spawn": {
+      "file": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default\\node.exe",
+      "args": [
+        "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default\\node_modules\\tucano-echo-cli\\cli.js",
+        "linha 1\nlinha 2",
+        "--flag"
+      ],
+      "verbatim": false
+    },
+    "stdout": "[\"linha 1\\nlinha 2\",\"--flag\"]"
+  },
+  "opencode": {
+    "shim": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default\\opencode.cmd",
+    "version": "opencode v2.6.6",
+    "major": 2,
+    "spawn": {
+      "file": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default\\node_modules\\@opencode\\cli\\bin\\opencode.exe",
+      "args": [
+        "--version"
+      ],
+      "verbatim": false
+    }
+  },
+  "ok": true
+}
