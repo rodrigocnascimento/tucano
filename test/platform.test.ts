@@ -272,9 +272,36 @@ describe('spawning a CLI', () => {
     const volta = join(root, 'volta.exe')
     writeFileSync(volta, '')
     const shim = writeVoltaShim(root, 'tucano-echo.cmd')
-    const args = ['--system-prompt', 'line one\nline two\r\n& echo pwned %PATH%', '--node', '--', '--version', '--help', 'say "hi"', 'ação']
+    const args = ['--system-prompt', 'line one', '--node', '--', '--version', '--help', 'dois espaços', 'ação']
     withEnv(voltaEnv(root, root), () => {
       expect(spawnable(shim, args)).toEqual({ file: volta, args: ['run', 'tucano-echo', ...args], verbatim: false })
+    })
+  })
+
+  it.runIf(win)('refuses a multi-line argument for a Volta shim before spawning', () => {
+    const root = mkdtempSync(join(tmpdir(), 'tucano volta '))
+    writeFileSync(join(root, 'volta.exe'), '')
+    const shim = writeVoltaShim(root, 'tool.cmd')
+    withEnv(voltaEnv(root, root), () => {
+      expect(() => spawnable(shim, lines)).toThrow(`${shim} is a script that cmd.exe would run, and cmd.exe can't take an argument with line breaks`)
+    })
+  })
+
+  it.runIf(win)('refuses cmd.exe metacharacters and quotes in Volta shim arguments', () => {
+    const root = mkdtempSync(join(tmpdir(), 'tucano volta '))
+    const volta = join(root, 'volta.exe')
+    writeFileSync(volta, '')
+    const shim = writeVoltaShim(root, 'tool.cmd')
+    withEnv(voltaEnv(root, root), () => {
+      for (const ch of ['&', '|', '<', '>', '^', '%', '"', "'", '!', '(', ')']) {
+        expect(() => spawnable(shim, [`before${ch}after`]), ch).toThrow(/Volta's cmd\.exe/)
+      }
+      expect(() => spawnable(shim, ['x & echo INJECTED> "%TEMP%\\canary.txt"'])).toThrow(/Volta's cmd\.exe/)
+      expect(spawnable(shim, ['--flag', 'dois espaços', 'ação', '--version', '--node', '--help', '--'])).toEqual({
+        file: volta,
+        args: ['run', 'tool', '--flag', 'dois espaços', 'ação', '--version', '--node', '--help', '--'],
+        verbatim: false
+      })
     })
   })
 

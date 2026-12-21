@@ -309,7 +309,7 @@ function voltaExe(): string | undefined {
 // `"%_prog%" "%dp0%\node_modules\…\cli.js" %*`: node with the package's script,
 // or the package's own .exe. Pi's installer writes `"%node%" "%~dp0pi-launcher.js" %*`,
 // with no backslash. Run that directly, and cmd.exe never sees the arguments.
-function shimTarget(shim: string): { file: string; args: string[] } | undefined {
+function shimTarget(shim: string): { file: string; args: string[]; volta?: boolean } | undefined {
   let text: string
   try {
     text = readFileSync(shim, 'utf8')
@@ -319,7 +319,7 @@ function shimTarget(shim: string): { file: string; args: string[] } | undefined 
   if (VOLTA_SHIM.test(text)) {
     const exe = voltaExe()
     if (!exe) return undefined
-    return { file: exe, args: ['run', basename(shim, extname(shim))] }
+    return { file: exe, args: ['run', basename(shim, extname(shim))], volta: true }
   }
   const target = [...text.matchAll(/"%~?dp0%?\\?([^"%]+)"\s+%\*/g)].at(-1)?.[1]
   if (!target) return undefined
@@ -346,7 +346,16 @@ function shimTarget(shim: string): { file: string; args: string[] } | undefined 
 export function spawnable(bin: string, args: string[]): { file: string; args: string[]; verbatim: boolean } {
   if (!isWin || !/\.(cmd|bat)$/i.test(bin)) return { file: bin, args, verbatim: false }
   const direct = shimTarget(bin)
-  if (direct) return { file: direct.file, args: [...direct.args, ...args], verbatim: false }
+  if (direct) {
+    // Volta's Windows shim runs `volta run <name>`, and volta.exe itself spawns its target through
+    // cmd.exe /C. Refuse arguments cmd.exe would split, expand, execute or lose before spawning.
+    if (direct.volta) {
+      if (args.some((a) => /[\r\n]/.test(a))) throw new Error(`${bin} is a script that cmd.exe would run, and cmd.exe can't take an argument with line breaks`)
+      const unsafe = args.find((a) => /[&|<>^%!"'()]/.test(a))
+      if (unsafe !== undefined) throw new Error(`${bin} runs through Volta's cmd.exe, which would interpret this argument: ${JSON.stringify(unsafe)}`)
+    }
+    return { file: direct.file, args: [...direct.args, ...args], verbatim: false }
+  }
   if (args.some((a) => /[\r\n]/.test(a))) throw new Error(`${bin} is a script that cmd.exe would run, and cmd.exe can't take an argument with line breaks`)
   const line = [bin.replace(META, '^$1'), ...args.map((a) => cmdArg(a, true))].join(' ')
   return { file: process.env['ComSpec'] || 'cmd.exe', args: ['/d', '/s', '/c', `"${line}"`], verbatim: true }
