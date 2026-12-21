@@ -372,6 +372,21 @@ describe('folders the CLIs install into', () => {
     expect(withInstallDirs('/a', 'windows', home, withLocal, exists, () => undefined, () => [])).toBe(['/a', nvm, bun, join(pnpm, 'bin'), pnpm].join(delimiter))
   })
 
+  it.runIf(win)('finds npm in an fnm folder added to PATH', () => {
+    const root = mkdtempSync(join(tmpdir(), 'fnm-'))
+    const alias = join(root, 'aliases', 'default')
+    mkdirSync(alias, { recursive: true })
+    writeFileSync(join(alias, 'node.exe'), '')
+    writeFileSync(join(alias, 'npm.cmd'), '')
+    const before = process.env['PATH']
+    try {
+      process.env['PATH'] = withInstallDirs('', 'windows', home, { ...env, FNM_DIR: root })
+      expect(findOnPath('npm')?.toLowerCase()).toBe(join(alias, 'npm.cmd').toLowerCase())
+    } finally {
+      process.env['PATH'] = before
+    }
+  })
+
   it('adds the newest mise Node folder on Windows', () => {
     const local = join(home, 'AppData', 'Local')
     const withLocal = { ...env, LOCALAPPDATA: local }
