@@ -203,6 +203,7 @@ function windowsRuntimeDirs(home: string, env: NodeJS.ProcessEnv, exists: (p: st
   const fnm = fnmInstallDir(env['FNM_DIR'] || join(appData, 'fnm'), exists, list)
   // The official Node installer and nvm-windows keep the active Node here (nvm links its version).
   const nvm = env['NVM_SYMLINK'] || join(env['ProgramFiles'] || 'C:\\Program Files', 'nodejs')
+  const volta = join(env['VOLTA_HOME'] || join(local, 'Volta'), 'bin')
   const bun = join(env['BUN_INSTALL'] || join(home, '.bun'), 'bin')
   // pnpm 12 puts global shims in <root>\bin; older versions put them in the root itself.
   const pnpm = env['PNPM_HOME'] || join(local, 'pnpm')
@@ -220,6 +221,7 @@ function windowsRuntimeDirs(home: string, env: NodeJS.ProcessEnv, exists: (p: st
   return [
     fnm,
     exists(join(nvm, 'node.exe')) ? nvm : undefined,
+    exists(volta) ? volta : undefined,
     exists(bun) ? bun : undefined,
     exists(join(pnpm, 'bin')) ? join(pnpm, 'bin') : undefined,
     exists(pnpm) ? pnpm : undefined,
@@ -240,7 +242,7 @@ export function withInstallDirs(
   read: (p: string) => string | undefined = readText,
   list: (p: string) => string[] = (p) => readdirSync(p)
 ): string {
-  // Windows: npm's global folder (the person's prefix, or %APPDATA%\npm), Cursor's installer (%LOCALAPPDATA%\cursor-agent), Antigravity's (~/.gemini/bin or %LOCALAPPDATA%\agy\bin), and the folders of fnm, nvm-windows, Bun, pnpm and mise.
+  // Windows: npm's global folder (the person's prefix, or %APPDATA%\npm), Cursor's installer (%LOCALAPPDATA%\cursor-agent), Antigravity's (~/.gemini/bin or %LOCALAPPDATA%\agy\bin), and the folders of fnm, nvm-windows, Volta, Bun, pnpm and mise.
   // macOS/Linux: npm's global bin folder when the person gave npm a prefix of their own (ending up in ~/.npmrc), or the usual ~/.npm-global/bin.
   // Grok's installer puts `grok` in ~/.grok/bin and may not add it to PATH.
   const prefix = npmPrefix(home, env, read)

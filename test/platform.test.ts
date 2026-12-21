@@ -375,14 +375,15 @@ describe('folders the CLIs install into', () => {
     expect(withInstallDirs('/a', 'windows', home, env, () => false, () => undefined, list)).toBe('/a')
   })
 
-  it('adds Node folders from nvm-windows, Bun and pnpm on Windows', () => {
+  it('adds Node folders from nvm-windows, Volta, Bun and pnpm on Windows', () => {
     const local = join(home, 'AppData', 'Local')
     const nvm = join('/h', 'nvm-node')
+    const volta = join(home, '.volta')
     const bun = join(home, '.bun')
     const pnpm = join(local, 'pnpm')
-    const withManagers = { ...env, LOCALAPPDATA: local, NVM_SYMLINK: nvm, BUN_INSTALL: bun, PNPM_HOME: pnpm }
-    const exists = (p: string) => p === nvm || p === join(nvm, 'node.exe') || p === join(bun, 'bin') || p === join(pnpm, 'bin') || p === pnpm
-    expect(withInstallDirs('/a', 'windows', home, withManagers, exists, () => undefined, () => [])).toBe(['/a', nvm, join(bun, 'bin'), join(pnpm, 'bin'), pnpm].join(delimiter))
+    const withManagers = { ...env, LOCALAPPDATA: local, NVM_SYMLINK: nvm, VOLTA_HOME: volta, BUN_INSTALL: bun, PNPM_HOME: pnpm }
+    const exists = (p: string) => p === nvm || p === join(nvm, 'node.exe') || p === join(volta, 'bin') || p === join(bun, 'bin') || p === join(pnpm, 'bin') || p === pnpm
+    expect(withInstallDirs('/a', 'windows', home, withManagers, exists, () => undefined, () => [])).toBe(['/a', nvm, join(volta, 'bin'), join(bun, 'bin'), join(pnpm, 'bin'), pnpm].join(delimiter))
     expect(withInstallDirs('/a', 'windows', home, { ...env, PNPM_HOME: pnpm }, (p) => p === pnpm, () => undefined, () => [])).toBe(['/a', pnpm].join(delimiter))
   })
 
@@ -390,10 +391,11 @@ describe('folders the CLIs install into', () => {
     const local = join(home, 'AppData', 'Local')
     const withLocal = { ...env, LOCALAPPDATA: local, ProgramFiles: join('/h', 'pf') }
     const nvm = join('/h', 'pf', 'nodejs')
+    const volta = join(local, 'Volta', 'bin')
     const bun = join(home, '.bun', 'bin')
     const pnpm = join(local, 'pnpm')
-    const exists = (p: string) => p === nvm || p === join(nvm, 'node.exe') || p === bun || p === pnpm || p === join(pnpm, 'bin')
-    expect(withInstallDirs('/a', 'windows', home, withLocal, exists, () => undefined, () => [])).toBe(['/a', nvm, bun, join(pnpm, 'bin'), pnpm].join(delimiter))
+    const exists = (p: string) => p === nvm || p === join(nvm, 'node.exe') || p === volta || p === bun || p === pnpm || p === join(pnpm, 'bin')
+    expect(withInstallDirs('/a', 'windows', home, withLocal, exists, () => undefined, () => [])).toBe(['/a', nvm, volta, bun, join(pnpm, 'bin'), pnpm].join(delimiter))
   })
 
   it.runIf(win)('finds npm in an fnm folder added to PATH', () => {
