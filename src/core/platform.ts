@@ -179,13 +179,25 @@ function fnmInstallDir(root: string, exists: (p: string) => boolean, list: (p: s
   return undefined
 }
 
-// Where Windows version managers put Node and the npm packages installed with it. fnm only adds
-// its folder to a terminal's PATH, so an app opened from Explorer never sees it; the person's
-// own PATH still comes first, and only folders that exist are added.
+// Where Windows version managers put Node and the npm packages installed with it. fnm and
+// nvm-windows only add their folder to a terminal's PATH, so an app opened from Explorer never
+// sees them; the person's own PATH still comes first, and only folders that exist are added.
 function windowsRuntimeDirs(home: string, env: NodeJS.ProcessEnv, exists: (p: string) => boolean, list: (p: string) => string[]): string[] {
   const appData = env['APPDATA'] || join(home, 'AppData', 'Roaming')
+  const local = env['LOCALAPPDATA'] || join(home, 'AppData', 'Local')
   const fnm = fnmInstallDir(env['FNM_DIR'] || join(appData, 'fnm'), exists, list)
-  return [fnm].filter((d): d is string => !!d)
+  // The official Node installer and nvm-windows keep the active Node here (nvm links its version).
+  const nvm = env['NVM_SYMLINK'] || join(env['ProgramFiles'] || 'C:\\Program Files', 'nodejs')
+  const bun = join(env['BUN_INSTALL'] || join(home, '.bun'), 'bin')
+  // pnpm 12 puts global shims in <root>\bin; older versions put them in the root itself.
+  const pnpm = env['PNPM_HOME'] || join(local, 'pnpm')
+  return [
+    fnm,
+    exists(join(nvm, 'node.exe')) ? nvm : undefined,
+    exists(bun) ? bun : undefined,
+    exists(join(pnpm, 'bin')) ? join(pnpm, 'bin') : undefined,
+    exists(pnpm) ? pnpm : undefined
+  ].filter((d): d is string => !!d)
 }
 
 // Where the CLIs' own installers put them, even when they didn't manage to add
@@ -200,7 +212,7 @@ export function withInstallDirs(
   read: (p: string) => string | undefined = readText,
   list: (p: string) => string[] = (p) => readdirSync(p)
 ): string {
-  // Windows: npm's global folder (the person's prefix, or %APPDATA%\npm), Cursor's installer (%LOCALAPPDATA%\cursor-agent), Antigravity's (~/.gemini/bin or %LOCALAPPDATA%\agy\bin), and fnm's active Node folder.
+  // Windows: npm's global folder (the person's prefix, or %APPDATA%\npm), Cursor's installer (%LOCALAPPDATA%\cursor-agent), Antigravity's (~/.gemini/bin or %LOCALAPPDATA%\agy\bin), and the folders of fnm, nvm-windows, Bun and pnpm.
   // macOS/Linux: npm's global bin folder when the person gave npm a prefix of their own (ending up in ~/.npmrc), or the usual ~/.npm-global/bin.
   // Grok's installer puts `grok` in ~/.grok/bin and may not add it to PATH.
   const prefix = npmPrefix(home, env, read)
