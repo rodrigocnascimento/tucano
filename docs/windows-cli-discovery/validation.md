@@ -42,7 +42,7 @@ The rule scenarios (`*-non-default`, `*-non-active`, `mise-global`) run in two p
 
 ### Results
 
-Run: [50922273872](https://github.com/rodrigocnascimento/tucano/actions/runs/50922273872) · branch `ci/windows-runtime-matrix` at `abb60ca8` (on top of `feat/windows-cli-discovery` at `5ef56686`, rebased onto upstream `main` 0.8.2) · **16/16 passed** · JSON per scenario in [`evidence/ci/`](evidence/ci/).
+Run: [51391564296](https://github.com/rodrigocnascimento/tucano/actions/runs/51391564296) · branch `ci/windows-runtime-matrix` at `b32fc8e4` (on top of `feat/windows-cli-discovery` at `9882420b`, rebased onto upstream `main` 0.8.5) · **16/16 passed** · JSON per scenario in [`evidence/ci/`](evidence/ci/).
 
 "Runs directly" below means: `spawnable` returned `verbatim: false`, every hard argument above arrived intact, and the canary file was not created. That holds in all 16 scenarios.
 
@@ -115,7 +115,7 @@ Run on 2026-12-20, Windows 11 Home, fnm 1.39.0, Node 26.13.1, OpenCode 2.4.5, te
 
 Pi was left installed (under fnm) and unconfigured. npm skipped `protobufjs`'s postinstall script, because of its new `allowScripts` policy. If Pi ever needs it: `npm install -g --allow-scripts=protobufjs @earendil-works/pi-coding-agent`.
 
-T1–T3 ran on an earlier build of this branch, before Volta was taken out and before `mise where node`. Neither change touches fnm, which is all this machine uses, and CI covers both on the final code. T8 ran on the final code. All manual checks ran before the branch was rebased onto upstream 0.8.2; that rebase only touched import lines in `platform.ts`, and the CI run above is on the rebased branch.
+T1–T3 ran on an earlier build of this branch, before Volta was taken out and before `mise where node`. Neither change touches fnm, which is all this machine uses, and CI covers both on the final code. T8 ran on the final code. All manual checks ran before the branch was rebased onto upstream 0.8.2 and then 0.8.5; those rebases only touched import lines in `platform.ts`, and the CI run above is on the rebased branch.
 
 **Pitfall in T8:** while the test window was covered by other windows, it stayed blank. The opening screen waits on a 600 ms timer, which Chromium throttles in a hidden window. It rendered as soon as the window was visible. That's the app's existing behaviour, not this change.
 

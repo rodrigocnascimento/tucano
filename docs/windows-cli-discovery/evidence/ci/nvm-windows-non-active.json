@@ -1,6 +1,6 @@
 {
   "scenario": "nvm-windows-non-active",
-  "startedAt": "2026-12-21T23:12:10.835Z",
+  "startedAt": "2026-12-23T17:18:00.681Z",
   "platform": "win32",
   "evidencePath": "D:\\a\\tucano\\tucano\\evidence\\nvm-windows-non-active.json",
   "env": {
@@ -100,7 +100,7 @@
   },
   "canary": {
     "arg": "x & echo INJECTED> \"%TEMP%\\tucano-canary.txt\"",
-    "path": "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\tc-mu3oCK\\tucano-canary.txt",
+    "path": "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\tc-1OZGzC\\tucano-canary.txt",
     "exists": false,
     "ranEcho": true
   },

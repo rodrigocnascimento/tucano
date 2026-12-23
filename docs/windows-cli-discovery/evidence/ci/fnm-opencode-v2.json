@@ -1,6 +1,6 @@
 {
   "scenario": "fnm-opencode-v2",
-  "startedAt": "2026-12-21T23:12:32.457Z",
+  "startedAt": "2026-12-23T17:18:05.110Z",
   "platform": "win32",
   "evidencePath": "D:\\a\\tucano\\tucano\\evidence\\fnm-opencode-v2.json",
   "env": {
@@ -101,13 +101,13 @@
   },
   "canary": {
     "arg": "x & echo INJECTED> \"%TEMP%\\tucano-canary.txt\"",
-    "path": "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\tc-oMrmQE\\tucano-canary.txt",
+    "path": "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\tc-nDn3p3\\tucano-canary.txt",
     "exists": false,
     "ranEcho": true
   },
   "opencode": {
     "shim": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default\\opencode.cmd",
-    "version": "opencode v2.6.6",
+    "version": "opencode v2.6.7",
     "major": 2,
     "spawn": {
       "file": "C:\\Users\\runneradmin\\AppData\\Roaming\\fnm\\aliases\\default\\node_modules\\@opencode\\cli\\bin\\opencode.exe",
