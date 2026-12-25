@@ -49,7 +49,7 @@ The folders go into the app's own `PATH`, so the change is general: every npm ha
 ## Open questions for the maintainer
 
 1. Should new OpenCode installations from the app use `@opencode/cli` (2.x), keeping 1.x supported?
-2. Is this folder list right for a first change, or should it be narrowed?
+2. Should the first change cover all five managers (fnm, nvm-windows, mise, Bun, pnpm), or start with fewer (e.g. fnm and nvm-windows) and add the rest later?
 3. Is calling `mise where node` acceptable, given that everything else only reads folders?
 4. Is Volta worth a follow-up that bypasses `volta run`?
 5. Is the future work above worth designing for every OS?
